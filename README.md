@@ -106,3 +106,6 @@ Framework First · กฎธุรกิจอยู่ที่ backend · cont
 ## License
 
 MIT — ดู [license.txt](license.txt) · ข้อมูลตัวอย่าง (บริษัท บุคคล หมายเลขซีเรียล) เป็นข้อมูลสมมติทั้งหมด
+
+
+https://claude.ai/artifact/PW4651qY8hi2QCvhs4XEtV#slide-3a9b76b09666
