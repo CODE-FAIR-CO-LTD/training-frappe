@@ -1,0 +1,80 @@
+--- a/factory_training/maintenance_management/doctype/machine/machine.json
++++ b/factory_training/maintenance_management/doctype/machine/machine.json
+@@ -22,6 +22,7 @@
+   "column_break_dates",
+   "last_maintenance_date",
+   "next_maintenance_date",
++  "total_maintenance_cost",
+   "description_section",
+   "description"
+  ],
+@@ -128,6 +129,15 @@
+    "fieldtype": "Date",
+    "in_standard_filter": 1,
+    "label": "Next Maintenance Date"
++  },
++  {
++   "default": "0",
++   "description": "Sum of all completed work orders. Updated by a background job.",
++   "fieldname": "total_maintenance_cost",
++   "fieldtype": "Currency",
++   "label": "Total Maintenance Cost",
++   "no_copy": 1,
++   "read_only": 1
+   },
+   {
+    "fieldname": "description_section",
+@@ -142,7 +152,7 @@
+  ],
+  "link_display_mode": "Search",
+  "links": [],
+- "modified": "2026-11-30 12:10:06.275029",
++ "modified": "2026-12-01 09:00:00.000000",
+  "modified_by": "Administrator",
+  "module": "Maintenance Management",
+  "name": "Machine",
+@@ -197,4 +207,4 @@
+  "states": [],
+  "title_field": "machine_name",
+  "track_changes": 1
+-}
++}--- a/factory_training/maintenance_management/doctype/machine/machine.py
++++ b/factory_training/maintenance_management/doctype/machine/machine.py
+@@ -48,6 +48,7 @@
+ 		next_maintenance_date: DF.Date | None
+ 		serial_number: DF.Data | None
+ 		status: DF.Literal["Active", "Under Maintenance", "Inactive", "Retired"]
++		total_maintenance_cost: DF.Currency
+ 	# end: auto-generated types
+ 
+ 	def before_insert(self):
+--- a/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py
++++ b/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py
+@@ -157,6 +157,7 @@
+ 		frappe.get_doc(MACHINE, self.machine).record_completed_maintenance(
+ 			self.actual_end_date, finished_work_order=self.name
+ 		)
++		self.queue_machine_cost_update()
+ 
+ 	def before_cancel(self):
+ 		if not (self.cancellation_reason or "").strip():
+@@ -169,6 +170,19 @@
+ 	def on_cancel(self):
+ 		# The cancelled work must no longer count as the machine's last maintenance.
+ 		frappe.get_doc(MACHINE, self.machine).recalculate_maintenance_dates()
++		self.queue_machine_cost_update()
++
++	def queue_machine_cost_update(self):
++		# Only completed work counts, so only submit and cancel change the total.
++		# enqueue_after_commit=True: the job is queued only if this transaction commits, and it
++		# then reads the committed work order. The sum over the machine's whole history can be
++		# slow, so it does not belong in the technician's "Complete" request.
++		frappe.enqueue(
++			"factory_training.maintenance_management.jobs.machine_costs.update_machine_total_cost",
++			queue="short",
++			enqueue_after_commit=True,
++			machine=self.machine,
++		)
+ 
+ 	# ------------------------------------------------------------------ validations
+ 	def validate_maintenance_request(self):

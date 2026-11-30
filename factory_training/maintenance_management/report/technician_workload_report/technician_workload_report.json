@@ -1,0 +1,33 @@
+{
+ "add_total_row": 1,
+ "columns": [],
+ "creation": "2026-11-30 12:00:00.000000",
+ "disabled": 0,
+ "docstatus": 0,
+ "doctype": "Report",
+ "filters": [],
+ "idx": 0,
+ "is_standard": "Yes",
+ "letter_head": null,
+ "modified": "2026-11-30 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Maintenance Management",
+ "name": "Technician Workload Report",
+ "owner": "Administrator",
+ "prepared_report": 0,
+ "query": "",
+ "ref_doctype": "Maintenance Work Order",
+ "report_name": "Technician Workload Report",
+ "report_type": "Script Report",
+ "roles": [
+  {
+   "role": "Maintenance Manager"
+  },
+  {
+   "role": "Maintenance Auditor"
+  },
+  {
+   "role": "System Manager"
+  }
+ ]
+}

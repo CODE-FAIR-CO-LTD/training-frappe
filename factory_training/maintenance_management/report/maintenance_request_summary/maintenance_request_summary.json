@@ -1,0 +1,33 @@
+{
+ "add_total_row": 1,
+ "columns": [],
+ "creation": "2026-11-30 12:00:00.000000",
+ "disabled": 0,
+ "docstatus": 0,
+ "doctype": "Report",
+ "filters": [],
+ "idx": 0,
+ "is_standard": "Yes",
+ "letter_head": null,
+ "modified": "2026-11-30 13:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Maintenance Management",
+ "name": "Maintenance Request Summary",
+ "owner": "Administrator",
+ "prepared_report": 0,
+ "query": "SELECT\n\tmr.machine AS \"Machine:Link/Machine:130\",\n\tmr.machine_name AS \"Machine Name:Data:200\",\n\tCOUNT(*) AS \"Total Requests:Int:120\",\n\tSUM(CASE WHEN mr.status = 'Draft' THEN 1 ELSE 0 END) AS \"Draft:Int:80\",\n\tSUM(CASE WHEN mr.status = 'Open' THEN 1 ELSE 0 END) AS \"Open:Int:80\",\n\tSUM(CASE WHEN mr.status = 'Approved' THEN 1 ELSE 0 END) AS \"Approved:Int:90\",\n\tSUM(CASE WHEN mr.status = 'Rejected' THEN 1 ELSE 0 END) AS \"Rejected:Int:90\",\n\tSUM(CASE WHEN mr.priority IN ('High', 'Urgent') THEN 1 ELSE 0 END) AS \"High or Urgent:Int:120\"\nFROM `tabMaintenance Request` mr\nWHERE mr.request_date BETWEEN %(from_date)s AND %(to_date)s\n\tAND mr.status != 'Cancelled'\nGROUP BY mr.machine, mr.machine_name\nORDER BY COUNT(*) DESC, mr.machine",
+ "ref_doctype": "Maintenance Request",
+ "report_name": "Maintenance Request Summary",
+ "report_type": "Query Report",
+ "roles": [
+  {
+   "role": "Maintenance Manager"
+  },
+  {
+   "role": "Maintenance Auditor"
+  },
+  {
+   "role": "System Manager"
+  }
+ ]
+}

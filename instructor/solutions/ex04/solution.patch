@@ -1,0 +1,129 @@
+diff --git a/factory_training/maintenance_management/doctype/machine_category/machine_category.json b/factory_training/maintenance_management/doctype/machine_category/machine_category.json
+--- a/factory_training/maintenance_management/doctype/machine_category/machine_category.json
++++ b/factory_training/maintenance_management/doctype/machine_category/machine_category.json
+@@ -7,6 +7,7 @@
+  "field_order": [
+   "category_name",
+   "maintenance_interval_days",
++  "default_technician",
+   "description"
+  ],
+  "fields": [
+@@ -28,6 +29,13 @@
+    "non_negative": 1
+   },
+   {
++   "description": "New work orders for machines of this category are assigned to this technician when no technician is chosen.",
++   "fieldname": "default_technician",
++   "fieldtype": "Link",
++   "label": "Default Technician",
++   "options": "User"
++  },
++  {
+    "fieldname": "description",
+    "fieldtype": "Small Text",
+    "label": "Description"
+@@ -35,7 +43,7 @@
+  ],
+  "link_display_mode": "Search",
+  "links": [],
+- "modified": "2026-11-30 12:10:06.713071",
++ "modified": "2026-12-01 12:10:06.713071",
+  "modified_by": "Administrator",
+  "module": "Maintenance Management",
+  "name": "Machine Category",
+diff --git a/factory_training/maintenance_management/doctype/machine_category/machine_category.py b/factory_training/maintenance_management/doctype/machine_category/machine_category.py
+--- a/factory_training/maintenance_management/doctype/machine_category/machine_category.py
++++ b/factory_training/maintenance_management/doctype/machine_category/machine_category.py
+@@ -1,7 +1,12 @@
+ # Copyright (c) 2026, Factory Maintenance Training Lab and contributors
+ # For license information, please see license.txt
+ 
++import frappe
++from frappe import _
+ from frappe.model.document import Document
++
++from factory_training.maintenance_management.constants import Role
++from factory_training.maintenance_management.exceptions import InvalidTechnicianError
+ 
+ 
+ class MachineCategory(Document):
+@@ -14,11 +19,23 @@
+ 		from frappe.types import DF
+ 
+ 		category_name: DF.Data
++		default_technician: DF.Link | None
+ 		description: DF.SmallText | None
+ 		maintenance_interval_days: DF.Int
+ 	# end: auto-generated types
+ 
+-	# This DocType has no custom business rules: everything it needs (mandatory fields,
+-	# unique names, non-negative numbers) is declared in machine_category.json and enforced by
+-	# the framework. Do not add code "just in case" — Framework First.
+-	pass
++	def validate(self):
++		# EX04: a Link field only proves that the User exists. Whether the user is a technician
++		# is a business rule — the framework cannot know it, so the controller checks it.
++		if self.default_technician and not is_active_technician(self.default_technician):
++			frappe.throw(
++				_("{0} is not an enabled user with the role {1}.").format(
++					frappe.bold(self.default_technician), frappe.bold(_(Role.TECHNICIAN))
++				),
++				exc=InvalidTechnicianError,
++				title=_("Invalid Default Technician"),
++			)
++
++
++def is_active_technician(user: str) -> bool:
++	return bool(frappe.db.get_value("User", user, "enabled")) and Role.TECHNICIAN in frappe.get_roles(user)
+diff --git a/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py b/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py
+--- a/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py
++++ b/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py
+@@ -32,6 +32,7 @@
+ 
+ from factory_training.maintenance_management.constants import (
+ 	MACHINE,
++	MACHINE_CATEGORY,
+ 	MAINTENANCE_REQUEST,
+ 	MAINTENANCE_SETTINGS,
+ 	MAINTENANCE_WORK_ORDER,
+@@ -40,6 +41,9 @@
+ 	RequestStatus,
+ 	Role,
+ 	WorkOrderStatus,
++)
++from factory_training.maintenance_management.doctype.machine_category.machine_category import (
++	is_active_technician,
+ )
+ from factory_training.maintenance_management.exceptions import (
+ 	DuplicateWorkOrderError,
+@@ -114,6 +118,29 @@
+ 		self.status = WorkOrderStatus.DRAFT
+ 		if not self.labor_rate:
+ 			self.labor_rate = frappe.db.get_single_value(MAINTENANCE_SETTINGS, "default_labor_rate") or 0
++		self.set_default_technician()
++
++	def set_default_technician(self):
++		"""EX04: a NEW work order without a technician gets the category's default technician.
++
++		before_insert (not validate) on purpose: the default applies once, when the work order
++		is created. Later saves must never overwrite a technician a manager chose or removed.
++		"""
++		if self.assigned_technician:
++			return  # an explicit choice always wins
++
++		# machine may still be empty here: it is fetched from the request during validate().
++		machine = self.machine or (
++			self.maintenance_request
++			and frappe.db.get_value(MAINTENANCE_REQUEST, self.maintenance_request, "machine")
++		)
++		category = machine and frappe.db.get_value(MACHINE, machine, "machine_category")
++		default = category and frappe.db.get_value(MACHINE_CATEGORY, category, "default_technician")
++
++		# The default may have been disabled after it was chosen. Skipping it keeps work order
++		# creation working; validate_assigned_technician() would otherwise reject the document.
++		if default and is_active_technician(default):
++			self.assigned_technician = default
+ 
+ 	def validate(self):
+ 		self.validate_maintenance_request()

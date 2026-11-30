@@ -1,0 +1,96 @@
+diff --git a/factory_training/maintenance_management/doctype/maintenance_request/maintenance_request.json b/factory_training/maintenance_management/doctype/maintenance_request/maintenance_request.json
+--- a/factory_training/maintenance_management/doctype/maintenance_request/maintenance_request.json
++++ b/factory_training/maintenance_management/doctype/maintenance_request/maintenance_request.json
+@@ -14,6 +14,7 @@
+   "column_break_request",
+   "status",
+   "request_date",
++  "due_date",
+   "requested_by",
+   "problem_section",
+   "problem_description",
+@@ -99,6 +100,15 @@
+    "reqd": 1
+   },
+   {
++   "description": "Calculated by the server from Request Date and Priority (SLA).",
++   "fieldname": "due_date",
++   "fieldtype": "Date",
++   "in_standard_filter": 1,
++   "label": "Due Date",
++   "no_copy": 1,
++   "read_only": 1
++  },
++  {
+    "fieldname": "requested_by",
+    "fieldtype": "Link",
+    "in_standard_filter": 1,
+@@ -163,7 +173,7 @@
+  "is_submittable": 1,
+  "link_display_mode": "Search",
+  "links": [],
+- "modified": "2026-11-30 12:10:06.770536",
++ "modified": "2026-12-01 12:10:06.770536",
+  "modified_by": "Administrator",
+  "module": "Maintenance Management",
+  "name": "Maintenance Request",
+diff --git a/factory_training/maintenance_management/doctype/maintenance_request/maintenance_request.py b/factory_training/maintenance_management/doctype/maintenance_request/maintenance_request.py
+--- a/factory_training/maintenance_management/doctype/maintenance_request/maintenance_request.py
++++ b/factory_training/maintenance_management/doctype/maintenance_request/maintenance_request.py
+@@ -26,7 +26,7 @@
+ import frappe
+ from frappe import _
+ from frappe.model.document import Document
+-from frappe.utils import getdate, now_datetime, today
++from frappe.utils import add_days, getdate, now_datetime, today
+ 
+ from factory_training.maintenance_management.constants import (
+ 	MACHINE,
+@@ -63,6 +63,14 @@
+ 
+ MIN_PROBLEM_DESCRIPTION_LENGTH = 10
+ 
++# EX06: Service Level Agreement — how many days the maintenance team has per priority.
++SLA_DAYS = {
++	"Urgent": 1,
++	"High": 3,
++	"Medium": 7,
++	"Low": 14,
++}
++
+ 
+ class MaintenanceRequest(Document):
+ 	# begin: auto-generated types
+@@ -74,6 +82,7 @@
+ 		from frappe.types import DF
+ 
+ 		amended_from: DF.Link | None
++		due_date: DF.Date | None
+ 		machine: DF.Link
+ 		machine_name: DF.Data | None
+ 		naming_series: DF.Literal["MR-.YYYY.-"]
+@@ -100,6 +109,7 @@
+ 
+ 	def validate(self):
+ 		# Runs on insert, save and submit (not on cancel).
++		self.set_due_date()
+ 		self.validate_machine()
+ 		self.validate_request_date()
+ 		self.validate_problem_description()
+@@ -137,6 +147,16 @@
+ 		self.status = RequestStatus.CANCELLED
+ 
+ 	# ------------------------------------------------------------------ validations
++	def set_due_date(self):
++		"""EX06: due_date is derived from request_date and priority — always on the server.
++
++		In validate() (not before_save) because validate() also runs on submit, and because
++		it overwrites whatever value a client sent. The field is read only in the UI, but
++		read_only is only a UI hint: the REST API would accept any value.
++		"""
++		days = SLA_DAYS.get(self.priority)
++		self.due_date = add_days(getdate(self.request_date), days) if self.request_date and days else None
++
+ 	def set_requested_by(self):
+ 		# A manager may log a request on behalf of an operator; everybody else always
+ 		# requests for themselves.

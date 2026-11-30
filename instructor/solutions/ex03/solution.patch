@@ -1,0 +1,232 @@
+diff --git a/factory_training/maintenance_management/doctype/machine_downtime_log/__init__.py b/factory_training/maintenance_management/doctype/machine_downtime_log/__init__.py
+new file mode 100644
+diff --git a/factory_training/maintenance_management/doctype/machine_downtime_log/machine_downtime_log.js b/factory_training/maintenance_management/doctype/machine_downtime_log/machine_downtime_log.js
+new file mode 100644
+--- /dev/null
++++ b/factory_training/maintenance_management/doctype/machine_downtime_log/machine_downtime_log.js
+@@ -0,0 +1,9 @@
++// Copyright (c) 2026, Factory Maintenance Training Lab and contributors
++// For license information, please see license.txt
++
++frappe.ui.form.on("Machine Downtime Log", {
++	setup(frm) {
++		// Convenience only: retired machines are hidden in the dropdown.
++		frm.set_query("machine", () => ({ filters: { status: ["!=", "Retired"] } }));
++	},
++});
+diff --git a/factory_training/maintenance_management/doctype/machine_downtime_log/machine_downtime_log.json b/factory_training/maintenance_management/doctype/machine_downtime_log/machine_downtime_log.json
+new file mode 100644
+--- /dev/null
++++ b/factory_training/maintenance_management/doctype/machine_downtime_log/machine_downtime_log.json
+@@ -0,0 +1,146 @@
++{
++ "actions": [],
++ "autoname": "naming_series:",
++ "creation": "2026-12-01 09:00:00",
++ "doctype": "DocType",
++ "engine": "InnoDB",
++ "field_order": [
++  "naming_series",
++  "machine",
++  "machine_name",
++  "reason",
++  "column_break_times",
++  "downtime_start",
++  "downtime_end",
++  "duration_hours",
++  "remarks_section",
++  "remarks"
++ ],
++ "fields": [
++  {
++   "default": "DTL-.YYYY.-",
++   "fieldname": "naming_series",
++   "fieldtype": "Select",
++   "hidden": 1,
++   "label": "Series",
++   "options": "DTL-.YYYY.-",
++   "print_hide": 1,
++   "reqd": 1,
++   "set_only_once": 1
++  },
++  {
++   "fieldname": "machine",
++   "fieldtype": "Link",
++   "in_list_view": 1,
++   "in_standard_filter": 1,
++   "label": "Machine",
++   "options": "Machine",
++   "reqd": 1
++  },
++  {
++   "fetch_from": "machine.machine_name",
++   "fieldname": "machine_name",
++   "fieldtype": "Data",
++   "label": "Machine Name",
++   "read_only": 1
++  },
++  {
++   "default": "Breakdown",
++   "fieldname": "reason",
++   "fieldtype": "Select",
++   "in_list_view": 1,
++   "in_standard_filter": 1,
++   "label": "Reason",
++   "options": "Breakdown\nPlanned Maintenance\nWaiting for Parts\nPower Failure\nOther",
++   "reqd": 1
++  },
++  {
++   "fieldname": "column_break_times",
++   "fieldtype": "Column Break"
++  },
++  {
++   "fieldname": "downtime_start",
++   "fieldtype": "Datetime",
++   "in_list_view": 1,
++   "label": "Downtime Start",
++   "reqd": 1
++  },
++  {
++   "description": "Leave empty while the machine is still down.",
++   "fieldname": "downtime_end",
++   "fieldtype": "Datetime",
++   "label": "Downtime End"
++  },
++  {
++   "description": "Calculated by the server from Downtime Start and Downtime End.",
++   "fieldname": "duration_hours",
++   "fieldtype": "Float",
++   "in_list_view": 1,
++   "label": "Duration (Hours)",
++   "read_only": 1
++  },
++  {
++   "fieldname": "remarks_section",
++   "fieldtype": "Section Break"
++  },
++  {
++   "fieldname": "remarks",
++   "fieldtype": "Small Text",
++   "label": "Remarks"
++  }
++ ],
++ "links": [],
++ "modified": "2026-12-01 09:00:00.000000",
++ "modified_by": "Administrator",
++ "module": "Maintenance Management",
++ "name": "Machine Downtime Log",
++ "naming_rule": "By \"Naming Series\" field",
++ "owner": "Administrator",
++ "permissions": [
++  {
++   "create": 1,
++   "delete": 1,
++   "email": 1,
++   "export": 1,
++   "print": 1,
++   "read": 1,
++   "report": 1,
++   "role": "System Manager",
++   "share": 1,
++   "write": 1
++  },
++  {
++   "create": 1,
++   "delete": 1,
++   "email": 1,
++   "export": 1,
++   "print": 1,
++   "read": 1,
++   "report": 1,
++   "role": "Maintenance Manager",
++   "share": 1,
++   "write": 1
++  },
++  {
++   "create": 1,
++   "print": 1,
++   "read": 1,
++   "report": 1,
++   "role": "Maintenance Technician",
++   "write": 1
++  },
++  {
++   "export": 1,
++   "print": 1,
++   "read": 1,
++   "report": 1,
++   "role": "Maintenance Auditor"
++  }
++ ],
++ "row_format": "Dynamic",
++ "sort_field": "creation",
++ "sort_order": "DESC",
++ "states": [],
++ "title_field": "machine_name",
++ "track_changes": 1
++}
+diff --git a/factory_training/maintenance_management/doctype/machine_downtime_log/machine_downtime_log.py b/factory_training/maintenance_management/doctype/machine_downtime_log/machine_downtime_log.py
+new file mode 100644
+--- /dev/null
++++ b/factory_training/maintenance_management/doctype/machine_downtime_log/machine_downtime_log.py
+@@ -0,0 +1,60 @@
++# Copyright (c) 2026, Factory Maintenance Training Lab and contributors
++# For license information, please see license.txt
++
++"""Controller for the Machine Downtime Log DocType (EX03).
++
++One record = one period in which a machine could not produce.
++duration_hours is a *derived* value: the server always calculates it from the start and end
++time, so a wrong number typed by a user (or sent by an API client) can never be stored.
++"""
++
++import frappe
++from frappe import _
++from frappe.model.document import Document
++from frappe.utils import flt, get_datetime, now_datetime
++
++
++class MachineDowntimeLog(Document):
++	# begin: auto-generated types
++	# This code is auto-generated. Do not modify anything in this block.
++
++	from typing import TYPE_CHECKING
++
++	if TYPE_CHECKING:
++		from frappe.types import DF
++
++		downtime_end: DF.Datetime | None
++		downtime_start: DF.Datetime
++		duration_hours: DF.Float
++		machine: DF.Link
++		machine_name: DF.Data | None
++		naming_series: DF.Literal["DTL-.YYYY.-"]
++		reason: DF.Literal["Breakdown", "Planned Maintenance", "Waiting for Parts", "Power Failure", "Other"]
++		remarks: DF.SmallText | None
++	# end: auto-generated types
++
++	def validate(self):
++		self.validate_times()
++		self.duration_hours = calculate_duration_hours(self.downtime_start, self.downtime_end)
++
++	def validate_times(self):
++		# validate() runs before Frappe's mandatory check, so downtime_start may still be empty
++		# here: guard against None instead of assuming the value exists.
++		now = now_datetime()
++		start = get_datetime(self.downtime_start) if self.downtime_start else None
++		end = get_datetime(self.downtime_end) if self.downtime_end else None
++
++		if start and start > now:
++			frappe.throw(_("Downtime Start cannot be in the future."), title=_("Invalid Time"))
++		if end and end > now:
++			frappe.throw(_("Downtime End cannot be in the future."), title=_("Invalid Time"))
++		if start and end and end < start:
++			frappe.throw(_("Downtime End cannot be before Downtime Start."), title=_("Invalid Time Range"))
++
++
++def calculate_duration_hours(start, end) -> float:
++	"""Hours between start and end, rounded to 2 decimals. 0 while the downtime is ongoing."""
++	if not (start and end):
++		return 0
++	seconds = (get_datetime(end) - get_datetime(start)).total_seconds()
++	return flt(seconds / 3600, 2)

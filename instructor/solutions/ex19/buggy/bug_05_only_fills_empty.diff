@@ -1,0 +1,11 @@
+--- a/factory_training/maintenance_management/services/maintenance_service.py
++++ b/factory_training/maintenance_management/services/maintenance_service.py
+@@ -203,7 +203,7 @@
+ 			exc=InvalidStatusTransitionError,
+ 		)
+ 
+-	if work_order.assigned_technician != technician:
++	if not work_order.assigned_technician:
+ 		work_order.assigned_technician = technician
+ 		work_order.save()  # validate_assigned_technician() checks the user and role
+ 

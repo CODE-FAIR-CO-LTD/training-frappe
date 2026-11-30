@@ -1,0 +1,11 @@
+--- a/factory_training/maintenance_management/services/maintenance_service.py
++++ b/factory_training/maintenance_management/services/maintenance_service.py
+@@ -195,7 +195,7 @@
+ 	if not work_order.has_permlevel_access_to("assigned_technician", permission_type="write"):
+ 		frappe.throw(_("Only a Maintenance Manager can assign technicians."), frappe.PermissionError)
+ 
+-	if work_order.status not in (WorkOrderStatus.DRAFT, WorkOrderStatus.OPEN):
++	if work_order.status not in (WorkOrderStatus.DRAFT, WorkOrderStatus.OPEN, WorkOrderStatus.IN_PROGRESS):
+ 		frappe.throw(
+ 			_(
+ 				"A technician can only be assigned while the work order is Draft or Open (current: {0})."

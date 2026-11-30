@@ -1,0 +1,88 @@
+--- a/factory_training/maintenance_management/services/maintenance_service.py
++++ b/factory_training/maintenance_management/services/maintenance_service.py
+@@ -27,6 +27,7 @@
+ from frappe import _
+ from frappe.model.document import Document
+ from frappe.model.workflow import apply_workflow
++from frappe.utils import strip_html
+ 
+ from factory_training.maintenance_management.constants import (
+ 	MAINTENANCE_REQUEST,
+@@ -265,6 +266,56 @@
+ 	return work_order
+ 
+ 
++BULK_ASSIGN_LIMIT = 50
++
++
++def bulk_assign_technician(work_order_names: list[str], technician: str) -> list[dict]:
++	"""Assign one technician to many work orders. Partial success, one savepoint per item.
++
++	NOT @atomic: one failing item must not undo the items that succeeded. Each item calls
++	assign_technician(), which is @atomic itself — that savepoint undoes exactly the failed
++	item's writes (e.g. technician saved, then the release failed).
++	"""
++	# Request-level checks: fail fast, before any item is touched.
++	frappe.has_permission(MAINTENANCE_WORK_ORDER, "create", throw=True)  # planners only
++	names = list(dict.fromkeys(work_order_names or []))  # unique, keep order
++	if not names:
++		frappe.throw(_("Select at least one work order."), frappe.ValidationError)
++	if len(names) > BULK_ASSIGN_LIMIT:
++		frappe.throw(
++			_("At most {0} work orders can be assigned at once.").format(BULK_ASSIGN_LIMIT),
++			frappe.ValidationError,
++		)
++
++	results = []
++	for name in names:
++		messages_before = len(frappe.local.message_log)
++		try:
++			work_order = assign_technician(name, technician)
++		except Exception as error:
++			# frappe.throw() also queued a message for the browser. The error is reported in the
++			# result instead, so remove it: otherwise a successful request shows red pop-ups.
++			del frappe.local.message_log[messages_before:]
++			if not isinstance(error, frappe.ValidationError | frappe.PermissionError):
++				# Not a business rule -> probably a bug: keep the traceback for developers.
++				frappe.log_error(
++					title=f"Bulk assign failed for {name}",
++					reference_doctype=MAINTENANCE_WORK_ORDER,
++					reference_name=name,
++				)
++			results.append(
++				{
++					"work_order": name,
++					"ok": False,
++					"status": frappe.db.get_value(MAINTENANCE_WORK_ORDER, name, "status"),
++					"error": strip_html(str(error)) or error.__class__.__name__,
++				}
++			)
++		else:
++			results.append({"work_order": name, "ok": True, "status": work_order.status, "error": None})
++	return results
++
++
+ # =========================================================================== helpers
+ def _get_for_action(doctype: str, name: str, ptype: str) -> Document:
+ 	"""Load a document and require permission ``ptype`` on it.
+--- a/factory_training/api/maintenance_work_order.py
++++ b/factory_training/api/maintenance_work_order.py
+@@ -97,6 +97,18 @@
+ 	return work_order_response(doc, changed=doc.status != previous_status)
+ 
+ 
++@frappe.whitelist(methods=["POST"])
++def bulk_assign_technician(work_orders: list | str, technician: str) -> dict:
++	"""Assign ``technician`` to every work order in ``work_orders`` (JSON array or string)."""
++	names = frappe.parse_json(work_orders) if isinstance(work_orders, str) else work_orders
++	if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
++		frappe.throw(_("work_orders must be a list of work order names."), frappe.ValidationError)
++
++	results = maintenance_service.bulk_assign_technician(names, technician)
++	succeeded = sum(1 for result in results if result["ok"])
++	return {"results": results, "succeeded": succeeded, "failed": len(results) - succeeded}
++
++
+ def _parse_parts(parts: list | str | None) -> list[dict]:
+ 	"""Validate the *shape* of the input. Business rules (quantity > 0, active part, prices)
+ 	are checked by the Work Order controller — not repeated here."""

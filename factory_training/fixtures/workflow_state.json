@@ -1,0 +1,58 @@
+[
+ {
+  "doctype": "Workflow State",
+  "name": "Draft",
+  "workflow_state_name": "Draft",
+  "icon": "",
+  "style": "Inverse",
+  "modified": "2026-11-30 12:00:00.000000"
+ },
+ {
+  "doctype": "Workflow State",
+  "name": "Open",
+  "workflow_state_name": "Open",
+  "icon": "",
+  "style": "Info",
+  "modified": "2026-11-30 12:00:00.000000"
+ },
+ {
+  "doctype": "Workflow State",
+  "name": "Approved",
+  "workflow_state_name": "Approved",
+  "icon": "ok-sign",
+  "style": "Success",
+  "modified": "2026-11-30 12:00:00.000000"
+ },
+ {
+  "doctype": "Workflow State",
+  "name": "Rejected",
+  "workflow_state_name": "Rejected",
+  "icon": "remove",
+  "style": "Danger",
+  "modified": "2026-11-30 12:00:00.000000"
+ },
+ {
+  "doctype": "Workflow State",
+  "name": "Cancelled",
+  "workflow_state_name": "Cancelled",
+  "icon": "",
+  "style": "Danger",
+  "modified": "2026-11-30 12:00:00.000000"
+ },
+ {
+  "doctype": "Workflow State",
+  "name": "In Progress",
+  "workflow_state_name": "In Progress",
+  "icon": "",
+  "style": "Warning",
+  "modified": "2026-11-30 12:00:00.000000"
+ },
+ {
+  "doctype": "Workflow State",
+  "name": "Completed",
+  "workflow_state_name": "Completed",
+  "icon": "",
+  "style": "Success",
+  "modified": "2026-11-30 12:00:00.000000"
+ }
+]

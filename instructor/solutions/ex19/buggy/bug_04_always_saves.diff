@@ -1,0 +1,14 @@
+--- a/factory_training/maintenance_management/services/maintenance_service.py
++++ b/factory_training/maintenance_management/services/maintenance_service.py
+@@ -203,9 +203,8 @@
+ 			exc=InvalidStatusTransitionError,
+ 		)
+ 
+-	if work_order.assigned_technician != technician:
+-		work_order.assigned_technician = technician
+-		work_order.save()  # validate_assigned_technician() checks the user and role
++	work_order.assigned_technician = technician
++	work_order.save()
+ 
+ 	if work_order.status == WorkOrderStatus.DRAFT:
+ 		work_order = apply_workflow(work_order, WorkOrderAction.RELEASE)

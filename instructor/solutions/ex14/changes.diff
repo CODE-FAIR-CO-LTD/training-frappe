@@ -1,0 +1,78 @@
+--- a/factory_training/maintenance_management/exceptions.py
++++ b/factory_training/maintenance_management/exceptions.py
+@@ -45,3 +45,9 @@
+ 
+ class MachineNotServiceableError(frappe.ValidationError):
+ 	"""The machine is Inactive or Retired, so it cannot receive maintenance requests."""
++
++
++class OverlappingWorkOrderError(frappe.ValidationError):
++	"""Another active work order of the same machine is planned in an overlapping date range."""
++
++	http_status_code = 409
+--- a/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py
++++ b/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py
+@@ -47,6 +47,7 @@
+ 	InvalidStatusTransitionError,
+ 	InvalidTechnicianError,
+ 	MachineNotServiceableError,
++	OverlappingWorkOrderError,
+ )
+ from factory_training.maintenance_management.services.maintenance_cost_service import (
+ 	calculate_maintenance_cost,
+@@ -123,6 +124,7 @@
+ 		self.validate_assigned_technician()
+ 		self.set_execution_timestamps()
+ 		self.validate_dates()
++		self.validate_no_overlapping_work_order()
+ 		self.validate_parts()
+ 		set_unit_costs_from_master(self)
+ 		calculate_maintenance_cost(self)
+@@ -326,6 +328,47 @@
+ 		if start and end and end < start:
+ 			frappe.throw(
+ 				_("Actual End Date cannot be before Actual Start Date."), title=_("Invalid Date Range")
++			)
++
++	def validate_no_overlapping_work_order(self):
++		"""One machine can only be serviced by one active work order at a time."""
++		if not (self.planned_start_date and self.planned_end_date):
++			return
++		if not self.is_new() and not any(
++			self.has_value_changed(field) for field in ("machine", "planned_start_date", "planned_end_date")
++		):
++			return
++
++		# Two managers saving at the same moment would both pass the check below. Locking the
++		# machine row (SELECT ... FOR UPDATE) makes the second transaction wait until the first
++		# one commits, so it sees the first work order. Lock only when a check is needed.
++		frappe.db.get_value(MACHINE, self.machine, "name", for_update=True)
++
++		WorkOrder = frappe.qb.DocType(MAINTENANCE_WORK_ORDER)
++		conflict = (
++			frappe.qb.from_(WorkOrder)
++			.select(WorkOrder.name, WorkOrder.planned_start_date, WorkOrder.planned_end_date)
++			.where(WorkOrder.machine == self.machine)
++			.where(WorkOrder.name != self.name)
++			.where(WorkOrder.docstatus == 0)
++			.where(WorkOrder.status.isin(WorkOrderStatus.ACTIVE))
++			# inclusive ranges overlap when: other.start <= self.end AND other.end >= self.start
++			.where(WorkOrder.planned_start_date <= self.planned_end_date)
++			.where(WorkOrder.planned_end_date >= self.planned_start_date)
++			.limit(1)
++			.run(as_dict=True)
++		)
++		if conflict:
++			other = conflict[0]
++			frappe.throw(
++				_("Machine {0} is already planned for work order {1} from {2} to {3}.").format(
++					frappe.bold(self.machine),
++					frappe.bold(other.name),
++					frappe.format(other.planned_start_date, "Date"),
++					frappe.format(other.planned_end_date, "Date"),
++				),
++				exc=OverlappingWorkOrderError,
++				title=_("Overlapping Work Order"),
+ 			)
+ 
+ 	def validate_parts(self):

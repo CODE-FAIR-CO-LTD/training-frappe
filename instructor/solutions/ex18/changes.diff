@@ -1,0 +1,12 @@
+--- a/factory_training/hooks.py
++++ b/factory_training/hooks.py
+@@ -79,6 +79,9 @@
+ 	"daily": [
+ 		"factory_training.maintenance_management.jobs.maintenance_reminders.send_upcoming_maintenance_reminders",
+ 	],
++	"weekly": [
++		"factory_training.maintenance_management.jobs.overdue_work_orders.send_overdue_work_order_notifications",
++	],
+ }
+ 
+ # ---------------------------------------------------------------------------- Website

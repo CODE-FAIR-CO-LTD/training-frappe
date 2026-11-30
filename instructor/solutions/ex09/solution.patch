@@ -1,0 +1,91 @@
+diff --git a/factory_training/api/maintenance_work_order.py b/factory_training/api/maintenance_work_order.py
+--- a/factory_training/api/maintenance_work_order.py
++++ b/factory_training/api/maintenance_work_order.py
+@@ -97,6 +97,14 @@
+ 	return work_order_response(doc, changed=doc.status != previous_status)
+ 
+ 
++@frappe.whitelist(methods=["POST"])
++def reassign_technician(work_order: str, technician: str, reason: str) -> dict:
++	"""EX09: move an Open / In Progress work order to another technician (reason required)."""
++	previous = frappe.db.get_value(MAINTENANCE_WORK_ORDER, work_order, "assigned_technician")
++	doc = maintenance_service.reassign_technician(work_order, technician, reason)
++	return work_order_response(doc, changed=doc.assigned_technician != previous)
++
++
+ def _parse_parts(parts: list | str | None) -> list[dict]:
+ 	"""Validate the *shape* of the input. Business rules (quantity > 0, active part, prices)
+ 	are checked by the Work Order controller — not repeated here."""
+diff --git a/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py b/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py
+--- a/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py
++++ b/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py
+@@ -137,9 +137,14 @@
+ 		if self.has_value_changed("status") and self.status == WorkOrderStatus.IN_PROGRESS:
+ 			frappe.get_doc(MACHINE, self.machine).mark_under_maintenance()
+ 
+-		if self.status == WorkOrderStatus.OPEN and (
+-			self.has_value_changed("status") or self.has_value_changed("assigned_technician")
+-		):
++		# Notify the technician when the work is released to them, and when somebody else
++		# takes over an Open or In Progress work order (EX09: reassignment).
++		released = self.status == WorkOrderStatus.OPEN and self.has_value_changed("status")
++		reassigned = self.status in (
++			WorkOrderStatus.OPEN,
++			WorkOrderStatus.IN_PROGRESS,
++		) and self.has_value_changed("assigned_technician")
++		if self.assigned_technician and (released or reassigned):
+ 			frappe.enqueue(
+ 				"factory_training.maintenance_management.jobs.notifications.notify_technician_assignment",
+ 				queue="short",
+diff --git a/factory_training/maintenance_management/services/maintenance_service.py b/factory_training/maintenance_management/services/maintenance_service.py
+--- a/factory_training/maintenance_management/services/maintenance_service.py
++++ b/factory_training/maintenance_management/services/maintenance_service.py
+@@ -214,6 +214,48 @@
+ 
+ 
+ @atomic
++def reassign_technician(work_order_name: str, technician: str, reason: str) -> Document:
++	"""EX09: hand an Open or In Progress work order over to another technician.
++
++	Different from assign_technician(): the work may already be running, so the reason is
++	required and recorded for the audit trail (who changed what, and why).
++	"""
++	work_order = _get_for_action(MAINTENANCE_WORK_ORDER, work_order_name, "write")
++
++	# Same rule as assign_technician(): assigned_technician is a permlevel 1 field.
++	if not work_order.has_permlevel_access_to("assigned_technician", permission_type="write"):
++		frappe.throw(_("Only a Maintenance Manager can reassign technicians."), frappe.PermissionError)
++
++	if work_order.status not in (WorkOrderStatus.OPEN, WorkOrderStatus.IN_PROGRESS):
++		frappe.throw(
++			_("Only Open or In Progress work orders can be reassigned (current: {0}).").format(
++				_(work_order.status)
++			),
++			exc=InvalidStatusTransitionError,
++		)
++
++	reason = (reason or "").strip()
++	if not reason:
++		frappe.throw(_("Please give a reason for the reassignment."), frappe.ValidationError)
++
++	previous = work_order.assigned_technician
++	if previous == technician:
++		return work_order  # idempotent: nothing to change, nothing to record
++
++	work_order.assigned_technician = technician
++	work_order.save()  # the controller validates the technician and queues the notification
++
++	work_order.add_comment(
++		"Info",
++		_("Technician changed from {0} to {1}. Reason: {2}").format(previous, technician, reason),
++	)
++	logger.info(
++		f"Work Order {work_order.name} reassigned from {previous} to {technician} by {frappe.session.user}"
++	)
++	return work_order
++
++
++@atomic
+ def start_maintenance(work_order_name: str, actual_start_date: str | None = None) -> Document:
+ 	work_order = _get_for_action(MAINTENANCE_WORK_ORDER, work_order_name, "write")
+ 	if work_order.status == WorkOrderStatus.IN_PROGRESS:

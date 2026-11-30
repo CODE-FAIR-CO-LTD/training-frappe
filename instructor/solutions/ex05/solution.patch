@@ -1,0 +1,171 @@
+diff --git a/factory_training/maintenance_management/doctype/maintenance_checklist_item/__init__.py b/factory_training/maintenance_management/doctype/maintenance_checklist_item/__init__.py
+new file mode 100644
+diff --git a/factory_training/maintenance_management/doctype/maintenance_checklist_item/maintenance_checklist_item.json b/factory_training/maintenance_management/doctype/maintenance_checklist_item/maintenance_checklist_item.json
+new file mode 100644
+--- /dev/null
++++ b/factory_training/maintenance_management/doctype/maintenance_checklist_item/maintenance_checklist_item.json
+@@ -0,0 +1,58 @@
++{
++ "actions": [],
++ "creation": "2026-12-01 09:00:00",
++ "doctype": "DocType",
++ "editable_grid": 1,
++ "engine": "InnoDB",
++ "field_order": [
++  "item",
++  "is_mandatory",
++  "is_done",
++  "remarks"
++ ],
++ "fields": [
++  {
++   "columns": 4,
++   "fieldname": "item",
++   "fieldtype": "Data",
++   "in_list_view": 1,
++   "label": "Item",
++   "reqd": 1
++  },
++  {
++   "columns": 1,
++   "default": "1",
++   "fieldname": "is_mandatory",
++   "fieldtype": "Check",
++   "in_list_view": 1,
++   "label": "Mandatory"
++  },
++  {
++   "columns": 1,
++   "default": "0",
++   "fieldname": "is_done",
++   "fieldtype": "Check",
++   "in_list_view": 1,
++   "label": "Done"
++  },
++  {
++   "columns": 4,
++   "fieldname": "remarks",
++   "fieldtype": "Small Text",
++   "in_list_view": 1,
++   "label": "Remarks"
++  }
++ ],
++ "istable": 1,
++ "links": [],
++ "modified": "2026-12-01 09:00:00.000000",
++ "modified_by": "Administrator",
++ "module": "Maintenance Management",
++ "name": "Maintenance Checklist Item",
++ "owner": "Administrator",
++ "permissions": [],
++ "row_format": "Dynamic",
++ "sort_field": "creation",
++ "sort_order": "DESC",
++ "states": []
++}
+diff --git a/factory_training/maintenance_management/doctype/maintenance_checklist_item/maintenance_checklist_item.py b/factory_training/maintenance_management/doctype/maintenance_checklist_item/maintenance_checklist_item.py
+new file mode 100644
+--- /dev/null
++++ b/factory_training/maintenance_management/doctype/maintenance_checklist_item/maintenance_checklist_item.py
+@@ -0,0 +1,27 @@
++# Copyright (c) 2026, Factory Maintenance Training Lab and contributors
++# For license information, please see license.txt
++
++from frappe.model.document import Document
++
++
++class MaintenanceChecklistItem(Document):
++	# begin: auto-generated types
++	# This code is auto-generated. Do not modify anything in this block.
++
++	from typing import TYPE_CHECKING
++
++	if TYPE_CHECKING:
++		from frappe.types import DF
++
++		is_done: DF.Check
++		is_mandatory: DF.Check
++		item: DF.Data
++		parent: DF.Data
++		parentfield: DF.Data
++		parenttype: DF.Data
++		remarks: DF.SmallText | None
++	# end: auto-generated types
++
++	# A child row has no lifecycle of its own: the rule "mandatory items must be done" is
++	# checked by the parent Maintenance Work Order when it is completed (before_submit).
++	pass
+diff --git a/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.json b/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.json
+--- a/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.json
++++ b/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.json
+@@ -29,6 +29,8 @@
+   "findings",
+   "column_break_findings",
+   "solution",
++  "checklist_section",
++  "checklist",
+   "parts_section",
+   "parts",
+   "cost_section",
+@@ -202,6 +204,18 @@
+    "no_copy": 1
+   },
+   {
++   "fieldname": "checklist_section",
++   "fieldtype": "Section Break",
++   "label": "Checklist"
++  },
++  {
++   "description": "Mandatory items must be ticked before the work order can be completed.",
++   "fieldname": "checklist",
++   "fieldtype": "Table",
++   "label": "Checklist",
++   "options": "Maintenance Checklist Item"
++  },
++  {
+    "fieldname": "parts_section",
+    "fieldtype": "Section Break",
+    "label": "Spare Parts Used"
+@@ -289,7 +303,7 @@
+  "is_submittable": 1,
+  "link_display_mode": "Search",
+  "links": [],
+- "modified": "2026-11-30 12:10:06.888923",
++ "modified": "2026-12-01 12:10:06.888923",
+  "modified_by": "Administrator",
+  "module": "Maintenance Management",
+  "name": "Maintenance Work Order",
+diff --git a/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py b/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py
+--- a/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py
++++ b/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py
+@@ -79,6 +79,9 @@
+ 	if TYPE_CHECKING:
+ 		from frappe.types import DF
+ 
++		from factory_training.maintenance_management.doctype.maintenance_checklist_item.maintenance_checklist_item import (
++			MaintenanceChecklistItem,
++		)
+ 		from factory_training.maintenance_management.doctype.maintenance_work_order_part.maintenance_work_order_part import (
+ 			MaintenanceWorkOrderPart,
+ 		)
+@@ -88,6 +91,7 @@
+ 		amended_from: DF.Link | None
+ 		assigned_technician: DF.Link | None
+ 		cancellation_reason: DF.SmallText | None
++		checklist: DF.Table[MaintenanceChecklistItem]
+ 		findings: DF.Text | None
+ 		labor_hours: DF.Float
+ 		labor_rate: DF.Currency
+@@ -355,6 +359,12 @@
+ 		if not self.actual_end_date:
+ 			missing.append(_("Actual End Date"))
+ 
++		# EX05: every mandatory checklist item must be done. Collected into the same list, so
++		# the technician sees ALL missing information in one message.
++		open_items = [row.item for row in self.get("checklist") if row.is_mandatory and not row.is_done]
++		if open_items:
++			missing.append(_("Checklist: {0}").format(", ".join(open_items)))
++
+ 		if missing:
+ 			frappe.throw(
+ 				_("The work order cannot be completed. Missing: {0}").format(", ".join(missing)),

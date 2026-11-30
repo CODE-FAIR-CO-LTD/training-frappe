@@ -1,0 +1,163 @@
+diff --git a/factory_training/api/maintenance_request.py b/factory_training/api/maintenance_request.py
+--- a/factory_training/api/maintenance_request.py
++++ b/factory_training/api/maintenance_request.py
+@@ -3,6 +3,7 @@
+     POST /api/method/factory_training.api.maintenance_request.create_request
+     POST /api/method/factory_training.api.maintenance_request.approve_request
+     POST /api/method/factory_training.api.maintenance_request.reject_request
++    POST /api/method/factory_training.api.maintenance_request.request_more_info   (EX11)
+ 
+ ``methods=["POST"]``: these actions change data, so they must not be callable with GET
+ (a GET can be triggered by a link, an <img> tag or a browser prefetch).
+@@ -51,3 +52,11 @@
+ 	previous_status = frappe.db.get_value(MAINTENANCE_REQUEST, request, "status")
+ 	doc = maintenance_service.reject_maintenance_request(request, review_comment=review_comment)
+ 	return request_response(doc, changed=doc.status != previous_status)
++
++
++@frappe.whitelist(methods=["POST"])
++def request_more_info(request: str, review_comment: str) -> dict:
++	"""EX11: send an Open request back to the requester (Open -> Draft) with a question."""
++	previous_status = frappe.db.get_value(MAINTENANCE_REQUEST, request, "status")
++	doc = maintenance_service.request_more_info(request, review_comment=review_comment)
++	return request_response(doc, changed=doc.status != previous_status)
+diff --git a/factory_training/fixtures/workflow.json b/factory_training/fixtures/workflow.json
+--- a/factory_training/fixtures/workflow.json
++++ b/factory_training/fixtures/workflow.json
+@@ -9,7 +9,7 @@
+   "send_email_alert": 0,
+   "enable_action_confirmation": 0,
+   "workflow_state_field": "status",
+-  "modified": "2026-11-30 12:00:00.000000",
++  "modified": "2026-12-01 12:00:00.000000",
+   "states": [
+    {
+     "doctype": "Workflow Document State",
+@@ -104,6 +104,15 @@
+     "next_state": "Rejected",
+     "allowed": "Maintenance Manager",
+     "allow_self_approval": 0,
++    "send_email_to_creator": 0
++   },
++   {
++    "doctype": "Workflow Transition",
++    "state": "Open",
++    "action": "Request More Info",
++    "next_state": "Draft",
++    "allowed": "Maintenance Manager",
++    "allow_self_approval": 1,
+     "send_email_to_creator": 0
+    },
+    {
+diff --git a/factory_training/fixtures/workflow_action_master.json b/factory_training/fixtures/workflow_action_master.json
+--- a/factory_training/fixtures/workflow_action_master.json
++++ b/factory_training/fixtures/workflow_action_master.json
+@@ -40,5 +40,11 @@
+   "name": "Complete",
+   "workflow_action_name": "Complete",
+   "modified": "2026-11-30 12:00:00.000000"
++ },
++ {
++  "doctype": "Workflow Action Master",
++  "name": "Request More Info",
++  "workflow_action_name": "Request More Info",
++  "modified": "2026-12-01 09:00:00.000000"
+  }
+ ]
+\ No newline at end of file
+diff --git a/factory_training/hooks.py b/factory_training/hooks.py
+--- a/factory_training/hooks.py
++++ b/factory_training/hooks.py
+@@ -42,7 +42,20 @@
+ 	{
+ 		"dt": "Workflow Action Master",
+ 		"filters": [
+-			["name", "in", ["Send for Review", "Approve", "Reject", "Cancel", "Release", "Start", "Complete"]]
++			[
++				"name",
++				"in",
++				[
++					"Send for Review",
++					"Approve",
++					"Reject",
++					"Cancel",
++					"Request More Info",
++					"Release",
++					"Start",
++					"Complete",
++				],
++			]
+ 		],
+ 	},
+ 	{
+diff --git a/factory_training/maintenance_management/constants.py b/factory_training/maintenance_management/constants.py
+--- a/factory_training/maintenance_management/constants.py
++++ b/factory_training/maintenance_management/constants.py
+@@ -61,6 +61,7 @@
+ 	APPROVE = "Approve"
+ 	REJECT = "Reject"
+ 	CANCEL = "Cancel"
++	REQUEST_MORE_INFO = "Request More Info"  # EX11
+ 
+ 
+ # --------------------------------------------------------------------------- Work Order
+diff --git a/factory_training/maintenance_management/doctype/maintenance_request/maintenance_request.py b/factory_training/maintenance_management/doctype/maintenance_request/maintenance_request.py
+--- a/factory_training/maintenance_management/doctype/maintenance_request/maintenance_request.py
++++ b/factory_training/maintenance_management/doctype/maintenance_request/maintenance_request.py
+@@ -47,7 +47,8 @@
+ # administrator can edit in the UI, this table is a business invariant that code relies on.
+ ALLOWED_TRANSITIONS = {
+ 	RequestStatus.DRAFT: {RequestStatus.OPEN},
+-	RequestStatus.OPEN: {RequestStatus.APPROVED, RequestStatus.REJECTED},
++	# EX11: a manager may send an Open request back to the requester ("Request More Info").
++	RequestStatus.OPEN: {RequestStatus.APPROVED, RequestStatus.REJECTED, RequestStatus.DRAFT},
+ 	RequestStatus.APPROVED: {RequestStatus.CANCELLED},
+ 	RequestStatus.REJECTED: set(),
+ 	RequestStatus.CANCELLED: set(),
+@@ -201,6 +202,18 @@
+ 				title=_("Invalid Status Change"),
+ 			)
+ 
++		# EX11: sending a request back is only useful if the requester learns what is missing.
++		# The rule lives here (not only in the service) so the Desk workflow button obeys it too.
++		if (
++			old_status == RequestStatus.OPEN
++			and self.status == RequestStatus.DRAFT
++			and not (self.review_comment or "").strip()
++		):
++			frappe.throw(
++				_("Enter a Review Comment that tells the requester which information is missing."),
++				title=_("Review Comment Required"),
++			)
++
+ 		# During submit() Frappe has already set docstatus = 1 before calling validate(),
+ 		# so this compares the status with the docstatus that is about to be written.
+ 		expected_docstatus = STATUS_DOCSTATUS[self.status]
+diff --git a/factory_training/maintenance_management/services/maintenance_service.py b/factory_training/maintenance_management/services/maintenance_service.py
+--- a/factory_training/maintenance_management/services/maintenance_service.py
++++ b/factory_training/maintenance_management/services/maintenance_service.py
+@@ -130,6 +130,24 @@
+ 	return doc
+ 
+ 
++@atomic
++def request_more_info(request_name: str, review_comment: str) -> Document:
++	"""EX11: send an Open request back to the requester (Open -> Draft) with a question."""
++	# Same permission as approving/rejecting: only reviewers (managers) may do this.
++	doc = _get_for_action(MAINTENANCE_REQUEST, request_name, "submit")
++	if doc.status == RequestStatus.DRAFT:
++		return doc  # idempotent: already with the requester
++
++	_ensure_status(doc, RequestStatus.OPEN, _("send back"))
++	# apply_workflow() reloads the document, so the comment must be saved first. The
++	# "comment required" rule itself is checked by the controller during the transition.
++	_save_field_if_given(doc, "review_comment", review_comment)
++	doc = apply_workflow(doc, RequestAction.REQUEST_MORE_INFO)
++
++	logger.info(f"Maintenance Request {doc.name} sent back to the requester by {frappe.session.user}")
++	return doc
++
++
+ # =========================================================================== Work orders
+ @atomic
+ def create_work_order(

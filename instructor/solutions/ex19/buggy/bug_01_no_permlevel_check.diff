@@ -1,0 +1,14 @@
+--- a/factory_training/maintenance_management/services/maintenance_service.py
++++ b/factory_training/maintenance_management/services/maintenance_service.py
+@@ -190,11 +190,6 @@
+ 	"""Assign (or re-assign) a technician and release the work order to them (Draft -> Open)."""
+ 	work_order = _get_for_action(MAINTENANCE_WORK_ORDER, work_order_name, "write")
+ 
+-	# assigned_technician is a permlevel 1 field. Without permlevel 1 write access Frappe would
+-	# *silently* reset the value on save; an explicit check gives the caller a clear error.
+-	if not work_order.has_permlevel_access_to("assigned_technician", permission_type="write"):
+-		frappe.throw(_("Only a Maintenance Manager can assign technicians."), frappe.PermissionError)
+-
+ 	if work_order.status not in (WorkOrderStatus.DRAFT, WorkOrderStatus.OPEN):
+ 		frappe.throw(
+ 			_(

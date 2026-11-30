@@ -1,0 +1,10 @@
+--- a/factory_training/hooks.py
++++ b/factory_training/hooks.py
+@@ -78,6 +78,7 @@
+ scheduler_events = {
+ 	"daily": [
+ 		"factory_training.maintenance_management.jobs.maintenance_reminders.send_upcoming_maintenance_reminders",
++		"factory_training.maintenance_management.jobs.preventive_plans.run_preventive_plans",
+ 	],
+ }
+ 

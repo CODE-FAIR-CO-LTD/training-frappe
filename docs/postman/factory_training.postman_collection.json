@@ -1,0 +1,750 @@
+{
+ "info": {
+  "name": "Factory Maintenance Training Lab",
+  "description": "Custom business APIs of factory_training + a few native REST calls. See docs/API_DOCUMENTATION.md. Run '00 Auth / Login' first (cookie session) or fill api_key/api_secret for token auth.",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "variable": [
+  {
+   "key": "base_url",
+   "value": "http://factory-training.localhost"
+  },
+  {
+   "key": "usr",
+   "value": "ft.manager@example.com"
+  },
+  {
+   "key": "pwd",
+   "value": "Train#Factory2026"
+  },
+  {
+   "key": "api_key",
+   "value": ""
+  },
+  {
+   "key": "api_secret",
+   "value": ""
+  },
+  {
+   "key": "machine",
+   "value": "CMP-002"
+  },
+  {
+   "key": "request",
+   "value": ""
+  },
+  {
+   "key": "work_order",
+   "value": ""
+  },
+  {
+   "key": "technician",
+   "value": "ft.tech1@example.com"
+  }
+ ],
+ "item": [
+  {
+   "name": "00 Auth",
+   "item": [
+    {
+     "name": "Login",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/method/login",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "method",
+        "login"
+       ]
+      },
+      "description": "Session login. Postman stores the sid cookie automatically. Change {{usr}} to switch user.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"usr\": \"{{usr}}\",\n  \"pwd\": \"{{pwd}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('logged in', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Logout",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/method/logout",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "method",
+        "logout"
+       ]
+      },
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Who am I (session)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base_url}}/api/method/frappe.auth.get_logged_user",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "method",
+        "frappe.auth.get_logged_user"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Who am I (token)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "token {{api_key}}:{{api_secret}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/method/frappe.auth.get_logged_user",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "method",
+        "frappe.auth.get_logged_user"
+       ]
+      },
+      "description": "Token auth: no login needed. Generate keys in Desk > User > API Access."
+     }
+    }
+   ]
+  },
+  {
+   "name": "01 Native REST",
+   "item": [
+    {
+     "name": "List Machines (v1)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base_url}}/api/resource/Machine?fields=[\"name\",\"machine_name\",\"status\",\"location\"]&filters=[[\"status\",\"=\",\"Active\"]]&order_by=name asc&limit_start=0&limit_page_length=20",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "resource",
+        "Machine"
+       ],
+       "query": [
+        {
+         "key": "fields",
+         "value": "[\"name\",\"machine_name\",\"status\",\"location\"]"
+        },
+        {
+         "key": "filters",
+         "value": "[[\"status\",\"=\",\"Active\"]]"
+        },
+        {
+         "key": "order_by",
+         "value": "name asc"
+        },
+        {
+         "key": "limit_start",
+         "value": "0"
+        },
+        {
+         "key": "limit_page_length",
+         "value": "20"
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "List Machines (v2)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base_url}}/api/v2/document/Machine?fields=[\"name\",\"machine_name\",\"status\",\"location\"]&filters={\"status\": \"Active\"}&order_by=name asc&start=0&limit=20",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v2",
+        "document",
+        "Machine"
+       ],
+       "query": [
+        {
+         "key": "fields",
+         "value": "[\"name\",\"machine_name\",\"status\",\"location\"]"
+        },
+        {
+         "key": "filters",
+         "value": "{\"status\": \"Active\"}"
+        },
+        {
+         "key": "order_by",
+         "value": "name asc"
+        },
+        {
+         "key": "start",
+         "value": "0"
+        },
+        {
+         "key": "limit",
+         "value": "20"
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Get Machine (v1)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base_url}}/api/resource/Machine/{{machine}}",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "resource",
+        "Machine",
+        "{{machine}}"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Count completed work orders (v2)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base_url}}/api/v2/doctype/Maintenance%20Work%20Order/count?filters={\"status\": \"Completed\"}",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v2",
+        "doctype",
+        "Maintenance%20Work%20Order",
+        "count"
+       ],
+       "query": [
+        {
+         "key": "filters",
+         "value": "{\"status\": \"Completed\"}"
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Create Spare Part (v1)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/resource/Spare%20Part",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "resource",
+        "Spare%20Part"
+       ]
+      },
+      "description": "Requires Maintenance Manager.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"part_code\": \"PM-DEMO-01\",\n  \"part_name\": \"Postman Demo Part\",\n  \"unit_of_measure\": \"Pcs\",\n  \"standard_cost\": 100\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Update Spare Part (v1)",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/resource/Spare%20Part/PM-DEMO-01",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "resource",
+        "Spare%20Part",
+        "PM-DEMO-01"
+       ]
+      },
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"standard_cost\": 120\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Delete Spare Part (v1)",
+     "request": {
+      "method": "DELETE",
+      "header": [],
+      "url": {
+       "raw": "{{base_url}}/api/resource/Spare%20Part/PM-DEMO-01",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "resource",
+        "Spare%20Part",
+        "PM-DEMO-01"
+       ]
+      },
+      "description": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "02 Maintenance Request",
+   "item": [
+    {
+     "name": "Create Request",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/method/factory_training.api.maintenance_request.create_request",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "method",
+        "factory_training.api.maintenance_request.create_request"
+       ]
+      },
+      "description": "Login as a Maintenance User (ft.operator1@example.com) first.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"machine\": \"{{machine}}\",\n  \"priority\": \"High\",\n  \"problem_description\": \"Compressor discharge pressure drops below 6 bar during the night shift.\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "const r = pm.response.json();",
+         "if (r.message) { pm.collectionVariables.set('request', r.message.name); }",
+         "pm.test('created', () => pm.expect(r.message.status).to.be.oneOf(['Open','Draft']));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Approve Request",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/method/factory_training.api.maintenance_request.approve_request",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "method",
+        "factory_training.api.maintenance_request.approve_request"
+       ]
+      },
+      "description": "Login as Maintenance Manager. Calling it twice returns changed=false.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"request\": \"{{request}}\",\n  \"review_comment\": \"Approved from Postman.\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Reject Request",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/method/factory_training.api.maintenance_request.reject_request",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "method",
+        "factory_training.api.maintenance_request.reject_request"
+       ]
+      },
+      "description": "review_comment is required.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"request\": \"{{request}}\",\n  \"review_comment\": \"Not a fault: please clean the area.\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "03 Maintenance Work Order",
+   "item": [
+    {
+     "name": "Get Technicians (v2)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base_url}}/api/v2/method/factory_training.api.maintenance_work_order.get_technicians",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v2",
+        "method",
+        "factory_training.api.maintenance_work_order.get_technicians"
+       ]
+      },
+      "description": "Manager only. Returns [{name, full_name}]."
+     }
+    },
+    {
+     "name": "Create Work Order",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/method/factory_training.api.maintenance_work_order.create_work_order",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "method",
+        "factory_training.api.maintenance_work_order.create_work_order"
+       ]
+      },
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"maintenance_request\": \"{{request}}\",\n  \"assigned_technician\": \"{{technician}}\",\n  \"work_description\": \"Created from Postman.\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "const r = pm.response.json();",
+         "if (r.message) { pm.collectionVariables.set('work_order', r.message.name); }"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Assign Technician",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/method/factory_training.api.maintenance_work_order.assign_technician",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "method",
+        "factory_training.api.maintenance_work_order.assign_technician"
+       ]
+      },
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"work_order\": \"{{work_order}}\",\n  \"technician\": \"{{technician}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Start Maintenance",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/method/factory_training.api.maintenance_work_order.start_maintenance",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "method",
+        "factory_training.api.maintenance_work_order.start_maintenance"
+       ]
+      },
+      "description": "Login as the assigned technician (ft.tech1@example.com).",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"work_order\": \"{{work_order}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Complete Maintenance",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/method/factory_training.api.maintenance_work_order.complete_maintenance",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "method",
+        "factory_training.api.maintenance_work_order.complete_maintenance"
+       ]
+      },
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"work_order\": \"{{work_order}}\",\n  \"findings\": \"Intake filter clogged.\",\n  \"solution\": \"Replaced the air filter.\",\n  \"labor_hours\": 1.5,\n  \"parts\": [\n    {\n      \"spare_part\": \"FLT-AIR-01\",\n      \"quantity\": 1\n    }\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "04 Dashboard & Session",
+   "item": [
+    {
+     "name": "Dashboard Summary (v1)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base_url}}/api/method/factory_training.api.dashboard.get_summary",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "method",
+        "factory_training.api.dashboard.get_summary"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Dashboard Summary (v2)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base_url}}/api/v2/method/factory_training.api.dashboard.get_summary?days_ahead=14",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v2",
+        "method",
+        "factory_training.api.dashboard.get_summary"
+       ],
+       "query": [
+        {
+         "key": "days_ahead",
+         "value": "14"
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Session Info (v2)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base_url}}/api/v2/method/factory_training.api.session.get_session_info",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v2",
+        "method",
+        "factory_training.api.session.get_session_info"
+       ]
+      },
+      "description": ""
+     }
+    }
+   ]
+  }
+ ]
+}

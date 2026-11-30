@@ -1,0 +1,128 @@
+{
+ "actions": [],
+ "autoname": "field:part_code",
+ "creation": "2026-11-30 12:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "part_code",
+  "part_name",
+  "unit_of_measure",
+  "column_break_cost",
+  "standard_cost",
+  "is_active",
+  "description_section",
+  "description"
+ ],
+ "fields": [
+  {
+   "bold": 1,
+   "description": "Unique code, e.g. BRG-6205. Letters, digits and hyphens only. Becomes the document name.",
+   "fieldname": "part_code",
+   "fieldtype": "Data",
+   "label": "Part Code",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "part_name",
+   "fieldtype": "Data",
+   "in_global_search": 1,
+   "in_list_view": 1,
+   "label": "Part Name",
+   "reqd": 1
+  },
+  {
+   "default": "Pcs",
+   "fieldname": "unit_of_measure",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Unit of Measure",
+   "options": "Pcs\nSet\nBox\nKg\nLitre\nMetre",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_cost",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "standard_cost",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Standard Cost",
+   "non_negative": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Is Active"
+  },
+  {
+   "fieldname": "description_section",
+   "fieldtype": "Section Break",
+   "label": "Description"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  }
+ ],
+ "link_display_mode": "Search",
+ "links": [],
+ "modified": "2026-11-30 12:10:06.608976",
+ "modified_by": "Administrator",
+ "module": "Maintenance Management",
+ "name": "Spare Part",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Maintenance Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Maintenance Technician"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Maintenance Auditor"
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "part_name",
+ "show_title_field_in_link": 1,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "part_name",
+ "track_changes": 1
+}

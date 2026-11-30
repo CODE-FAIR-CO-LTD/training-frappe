@@ -1,0 +1,99 @@
+{
+ "actions": [],
+ "autoname": "field:category_name",
+ "creation": "2026-11-30 12:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "category_name",
+  "maintenance_interval_days",
+  "default_technician",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "category_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Category Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "90",
+   "description": "Used to calculate the next maintenance date after a work order is completed. 0 = no automatic schedule.",
+   "fieldname": "maintenance_interval_days",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Maintenance Interval (Days)",
+   "non_negative": 1
+  },
+  {
+   "description": "New work orders for machines of this category are assigned to this technician when no technician is chosen.",
+   "fieldname": "default_technician",
+   "fieldtype": "Link",
+   "label": "Default Technician",
+   "options": "User"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  }
+ ],
+ "link_display_mode": "Search",
+ "links": [],
+ "modified": "2026-12-01 12:10:06.713071",
+ "modified_by": "Administrator",
+ "module": "Maintenance Management",
+ "name": "Machine Category",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Maintenance Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Maintenance Technician"
+  },
+  {
+   "read": 1,
+   "role": "Maintenance User"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Maintenance Auditor"
+  }
+ ],
+ "quick_entry": 1,
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

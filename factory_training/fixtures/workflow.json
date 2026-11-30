@@ -1,0 +1,257 @@
+[
+ {
+  "doctype": "Workflow",
+  "name": "Maintenance Request Workflow",
+  "workflow_name": "Maintenance Request Workflow",
+  "document_type": "Maintenance Request",
+  "is_active": 1,
+  "override_status": 0,
+  "send_email_alert": 0,
+  "enable_action_confirmation": 0,
+  "workflow_state_field": "status",
+  "modified": "2026-11-30 12:00:00.000000",
+  "states": [
+   {
+    "doctype": "Workflow Document State",
+    "state": "Draft",
+    "doc_status": "0",
+    "allow_edit": "Maintenance User",
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "send_email": 0,
+    "message": "Describe the problem, then click Actions > Send for Review."
+   },
+   {
+    "doctype": "Workflow Document State",
+    "state": "Draft",
+    "doc_status": "0",
+    "allow_edit": "Maintenance Manager",
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "send_email": 0
+   },
+   {
+    "doctype": "Workflow Document State",
+    "state": "Open",
+    "doc_status": "0",
+    "allow_edit": "Maintenance Manager",
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "send_email": 0,
+    "message": "Waiting for a Maintenance Manager to approve or reject."
+   },
+   {
+    "doctype": "Workflow Document State",
+    "state": "Approved",
+    "doc_status": "1",
+    "allow_edit": "Maintenance Manager",
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "send_email": 0,
+    "message": "Approved. A Maintenance Manager can now create a work order."
+   },
+   {
+    "doctype": "Workflow Document State",
+    "state": "Rejected",
+    "doc_status": "1",
+    "allow_edit": "Maintenance Manager",
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "send_email": 0
+   },
+   {
+    "doctype": "Workflow Document State",
+    "state": "Cancelled",
+    "doc_status": "2",
+    "allow_edit": "Maintenance Manager",
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "send_email": 0
+   }
+  ],
+  "transitions": [
+   {
+    "doctype": "Workflow Transition",
+    "state": "Draft",
+    "action": "Send for Review",
+    "next_state": "Open",
+    "allowed": "Maintenance User",
+    "allow_self_approval": 1,
+    "send_email_to_creator": 0
+   },
+   {
+    "doctype": "Workflow Transition",
+    "state": "Draft",
+    "action": "Send for Review",
+    "next_state": "Open",
+    "allowed": "Maintenance Manager",
+    "allow_self_approval": 1,
+    "send_email_to_creator": 0
+   },
+   {
+    "doctype": "Workflow Transition",
+    "state": "Open",
+    "action": "Approve",
+    "next_state": "Approved",
+    "allowed": "Maintenance Manager",
+    "allow_self_approval": 0,
+    "send_email_to_creator": 0
+   },
+   {
+    "doctype": "Workflow Transition",
+    "state": "Open",
+    "action": "Reject",
+    "next_state": "Rejected",
+    "allowed": "Maintenance Manager",
+    "allow_self_approval": 0,
+    "send_email_to_creator": 0
+   },
+   {
+    "doctype": "Workflow Transition",
+    "state": "Approved",
+    "action": "Cancel",
+    "next_state": "Cancelled",
+    "allowed": "Maintenance Manager",
+    "allow_self_approval": 1,
+    "send_email_to_creator": 0
+   }
+  ]
+ },
+ {
+  "doctype": "Workflow",
+  "name": "Maintenance Work Order Workflow",
+  "workflow_name": "Maintenance Work Order Workflow",
+  "document_type": "Maintenance Work Order",
+  "is_active": 1,
+  "override_status": 0,
+  "send_email_alert": 0,
+  "enable_action_confirmation": 1,
+  "workflow_state_field": "status",
+  "modified": "2026-11-30 12:00:00.000000",
+  "states": [
+   {
+    "doctype": "Workflow Document State",
+    "state": "Draft",
+    "doc_status": "0",
+    "allow_edit": "Maintenance Manager",
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "send_email": 0,
+    "message": "Plan the work and assign a technician, then Release."
+   },
+   {
+    "doctype": "Workflow Document State",
+    "state": "Open",
+    "doc_status": "0",
+    "allow_edit": "Maintenance Manager",
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "send_email": 0,
+    "message": "Released. The assigned technician can Start the work."
+   },
+   {
+    "doctype": "Workflow Document State",
+    "state": "Open",
+    "doc_status": "0",
+    "allow_edit": "Maintenance Technician",
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "send_email": 0
+   },
+   {
+    "doctype": "Workflow Document State",
+    "state": "In Progress",
+    "doc_status": "0",
+    "allow_edit": "Maintenance Technician",
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "send_email": 0,
+    "message": "Record findings, solution, labor hours and spare parts, then Complete."
+   },
+   {
+    "doctype": "Workflow Document State",
+    "state": "In Progress",
+    "doc_status": "0",
+    "allow_edit": "Maintenance Manager",
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "send_email": 0
+   },
+   {
+    "doctype": "Workflow Document State",
+    "state": "Completed",
+    "doc_status": "1",
+    "allow_edit": "Maintenance Manager",
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "send_email": 0,
+    "message": "Completed. To reverse it, enter a Cancellation Reason, Update, then Cancel."
+   },
+   {
+    "doctype": "Workflow Document State",
+    "state": "Cancelled",
+    "doc_status": "2",
+    "allow_edit": "Maintenance Manager",
+    "is_optional_state": 0,
+    "avoid_status_override": 0,
+    "send_email": 0
+   }
+  ],
+  "transitions": [
+   {
+    "doctype": "Workflow Transition",
+    "state": "Draft",
+    "action": "Release",
+    "next_state": "Open",
+    "allowed": "Maintenance Manager",
+    "allow_self_approval": 1,
+    "send_email_to_creator": 0
+   },
+   {
+    "doctype": "Workflow Transition",
+    "state": "Open",
+    "action": "Start",
+    "next_state": "In Progress",
+    "allowed": "Maintenance Technician",
+    "allow_self_approval": 1,
+    "send_email_to_creator": 0
+   },
+   {
+    "doctype": "Workflow Transition",
+    "state": "Open",
+    "action": "Start",
+    "next_state": "In Progress",
+    "allowed": "Maintenance Manager",
+    "allow_self_approval": 1,
+    "send_email_to_creator": 0
+   },
+   {
+    "doctype": "Workflow Transition",
+    "state": "In Progress",
+    "action": "Complete",
+    "next_state": "Completed",
+    "allowed": "Maintenance Technician",
+    "allow_self_approval": 1,
+    "send_email_to_creator": 0
+   },
+   {
+    "doctype": "Workflow Transition",
+    "state": "In Progress",
+    "action": "Complete",
+    "next_state": "Completed",
+    "allowed": "Maintenance Manager",
+    "allow_self_approval": 1,
+    "send_email_to_creator": 0
+   },
+   {
+    "doctype": "Workflow Transition",
+    "state": "Completed",
+    "action": "Cancel",
+    "next_state": "Cancelled",
+    "allowed": "Maintenance Manager",
+    "allow_self_approval": 1,
+    "send_email_to_creator": 0
+   }
+  ]
+ }
+]

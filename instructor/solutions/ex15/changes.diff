@@ -1,0 +1,60 @@
+--- a/factory_training/maintenance_management/services/maintenance_service.py
++++ b/factory_training/maintenance_management/services/maintenance_service.py
+@@ -265,6 +265,40 @@
+ 	return work_order
+ 
+ 
++@atomic
++def cancel_work_order(work_order_name: str, reason: str) -> Document:
++	"""Cancel a COMPLETED work order (Completed -> Cancelled) with a reason. Idempotent.
++
++	Order of checks matters:
++	1. permission first — an unauthorised caller must never learn "already cancelled";
++	2. idempotency — a repeated request returns the current state and writes nothing;
++	3. state — only Completed work can be cancelled (unfinished work is deleted instead);
++	4. save the reason (allow_on_submit field), THEN run the workflow action, because
++	   apply_workflow() reloads the document from the database.
++	The "reason is required" rule stays in before_cancel(); @atomic undoes the reason save
++	if the cancellation fails.
++	"""
++	work_order = _get_for_action(MAINTENANCE_WORK_ORDER, work_order_name, "cancel")
++	if work_order.status == WorkOrderStatus.CANCELLED:
++		return work_order  # idempotent
++
++	if work_order.status != WorkOrderStatus.COMPLETED:
++		frappe.throw(
++			_(
++				"Only Completed work orders can be cancelled (current: {0}). "
++				"A work order that was not completed can be deleted instead."
++			).format(_(work_order.status)),
++			exc=InvalidStatusTransitionError,
++			title=_("Invalid Status"),
++		)
++
++	_save_field_if_given(work_order, "cancellation_reason", reason)
++	work_order = apply_workflow(work_order, WorkOrderAction.CANCEL)
++
++	logger.info(f"Work Order {work_order.name} cancelled by {frappe.session.user}")
++	return work_order
++
++
+ # =========================================================================== helpers
+ def _get_for_action(doctype: str, name: str, ptype: str) -> Document:
+ 	"""Load a document and require permission ``ptype`` on it.
+--- a/factory_training/api/maintenance_work_order.py
++++ b/factory_training/api/maintenance_work_order.py
+@@ -97,6 +97,14 @@
+ 	return work_order_response(doc, changed=doc.status != previous_status)
+ 
+ 
++@frappe.whitelist(methods=["POST"])
++def cancel_work_order(work_order: str, reason: str) -> dict:
++	"""Cancel a Completed work order. Repeating the call returns ``"changed": false``."""
++	previous_status = frappe.db.get_value(MAINTENANCE_WORK_ORDER, work_order, "status")
++	doc = maintenance_service.cancel_work_order(work_order, reason=reason)
++	return work_order_response(doc, changed=doc.status != previous_status)
++
++
+ def _parse_parts(parts: list | str | None) -> list[dict]:
+ 	"""Validate the *shape* of the input. Business rules (quantity > 0, active part, prices)
+ 	are checked by the Work Order controller — not repeated here."""

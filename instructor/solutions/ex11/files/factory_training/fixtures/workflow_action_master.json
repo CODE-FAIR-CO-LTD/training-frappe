@@ -1,0 +1,50 @@
+[
+ {
+  "doctype": "Workflow Action Master",
+  "name": "Send for Review",
+  "workflow_action_name": "Send for Review",
+  "modified": "2026-11-30 12:00:00.000000"
+ },
+ {
+  "doctype": "Workflow Action Master",
+  "name": "Approve",
+  "workflow_action_name": "Approve",
+  "modified": "2026-11-30 12:00:00.000000"
+ },
+ {
+  "doctype": "Workflow Action Master",
+  "name": "Reject",
+  "workflow_action_name": "Reject",
+  "modified": "2026-11-30 12:00:00.000000"
+ },
+ {
+  "doctype": "Workflow Action Master",
+  "name": "Cancel",
+  "workflow_action_name": "Cancel",
+  "modified": "2026-11-30 12:00:00.000000"
+ },
+ {
+  "doctype": "Workflow Action Master",
+  "name": "Release",
+  "workflow_action_name": "Release",
+  "modified": "2026-11-30 12:00:00.000000"
+ },
+ {
+  "doctype": "Workflow Action Master",
+  "name": "Start",
+  "workflow_action_name": "Start",
+  "modified": "2026-11-30 12:00:00.000000"
+ },
+ {
+  "doctype": "Workflow Action Master",
+  "name": "Complete",
+  "workflow_action_name": "Complete",
+  "modified": "2026-11-30 12:00:00.000000"
+ },
+ {
+  "doctype": "Workflow Action Master",
+  "name": "Request More Info",
+  "workflow_action_name": "Request More Info",
+  "modified": "2026-12-01 09:00:00.000000"
+ }
+]

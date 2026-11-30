@@ -1,0 +1,78 @@
+diff --git a/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.json b/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.json
+--- a/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.json
++++ b/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.json
+@@ -33,6 +33,7 @@
+   "parts",
+   "cost_section",
+   "labor_hours",
++  "overtime_hours",
+   "labor_rate",
+   "column_break_cost",
+   "total_labor_cost",
+@@ -225,6 +226,15 @@
+    "non_negative": 1
+   },
+   {
++   "default": "0",
++   "description": "Hours outside the normal shift, paid at 1.5 x the labor rate.",
++   "fieldname": "overtime_hours",
++   "fieldtype": "Float",
++   "label": "Overtime Hours",
++   "no_copy": 1,
++   "non_negative": 1
++  },
++  {
+    "description": "Defaults to Maintenance Settings > Default Labor Rate.",
+    "fieldname": "labor_rate",
+    "fieldtype": "Currency",
+@@ -289,7 +299,7 @@
+  "is_submittable": 1,
+  "link_display_mode": "Search",
+  "links": [],
+- "modified": "2026-11-30 12:10:06.888923",
++ "modified": "2026-12-01 12:10:06.888923",
+  "modified_by": "Administrator",
+  "module": "Maintenance Management",
+  "name": "Maintenance Work Order",
+diff --git a/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py b/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py
+--- a/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py
++++ b/factory_training/maintenance_management/doctype/maintenance_work_order/maintenance_work_order.py
+@@ -95,6 +95,7 @@
+ 		machine_name: DF.Data | None
+ 		maintenance_request: DF.Link | None
+ 		maintenance_type: DF.Literal["Corrective", "Preventive", "Inspection"]
++		overtime_hours: DF.Float
+ 		parts: DF.Table[MaintenanceWorkOrderPart]
+ 		planned_end_date: DF.Date | None
+ 		planned_start_date: DF.Date | None
+diff --git a/factory_training/maintenance_management/services/maintenance_cost_service.py b/factory_training/maintenance_management/services/maintenance_cost_service.py
+--- a/factory_training/maintenance_management/services/maintenance_cost_service.py
++++ b/factory_training/maintenance_management/services/maintenance_cost_service.py
+@@ -10,7 +10,7 @@
+ Formulas
+     row.amount         = row.quantity * row.unit_cost
+     total_parts_cost   = sum(row.amount)
+-    total_labor_cost   = labor_hours * labor_rate
++    total_labor_cost   = (labor_hours + overtime_hours * OVERTIME_MULTIPLIER) * labor_rate
+     total_cost         = total_labor_cost + total_parts_cost
+ """
+ 
+@@ -21,6 +21,10 @@
+ from frappe.utils import flt
+ 
+ from factory_training.maintenance_management.constants import SPARE_PART
++
++# EX10: overtime is paid at 150 % of the normal labor rate. A named constant instead of a
++# "magic number" 1.5 inside the formula: readers see what it means, tests can refer to it.
++OVERTIME_MULTIPLIER = 1.5
+ 
+ if TYPE_CHECKING:
+ 	from factory_training.maintenance_management.doctype.maintenance_work_order.maintenance_work_order import (
+@@ -84,5 +88,6 @@
+ 		total_parts_cost += row.amount
+ 
+ 	doc.total_parts_cost = flt(total_parts_cost, doc.precision("total_parts_cost"))
+-	doc.total_labor_cost = flt(flt(doc.labor_hours) * flt(doc.labor_rate), doc.precision("total_labor_cost"))
++	paid_hours = flt(doc.labor_hours) + flt(doc.get("overtime_hours")) * OVERTIME_MULTIPLIER
++	doc.total_labor_cost = flt(paid_hours * flt(doc.labor_rate), doc.precision("total_labor_cost"))
+ 	doc.total_cost = flt(doc.total_labor_cost + doc.total_parts_cost, doc.precision("total_cost"))
