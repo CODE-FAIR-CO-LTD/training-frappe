@@ -27,6 +27,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.model.workflow import apply_workflow
+from frappe.utils import strip_html
 
 from factory_training.maintenance_management.constants import (
 	MAINTENANCE_REQUEST,
@@ -130,6 +131,24 @@ def reject_maintenance_request(request_name: str, review_comment: str) -> Docume
 	return doc
 
 
+@atomic
+def request_more_info(request_name: str, review_comment: str) -> Document:
+	"""EX11: send an Open request back to the requester (Open -> Draft) with a question."""
+	# Same permission as approving/rejecting: only reviewers (managers) may do this.
+	doc = _get_for_action(MAINTENANCE_REQUEST, request_name, "submit")
+	if doc.status == RequestStatus.DRAFT:
+		return doc  # idempotent: already with the requester
+
+	_ensure_status(doc, RequestStatus.OPEN, _("send back"))
+	# apply_workflow() reloads the document, so the comment must be saved first. The
+	# "comment required" rule itself is checked by the controller during the transition.
+	_save_field_if_given(doc, "review_comment", review_comment)
+	doc = apply_workflow(doc, RequestAction.REQUEST_MORE_INFO)
+
+	logger.info(f"Maintenance Request {doc.name} sent back to the requester by {frappe.session.user}")
+	return doc
+
+
 # =========================================================================== Work orders
 @atomic
 def create_work_order(
@@ -214,6 +233,48 @@ def assign_technician(work_order_name: str, technician: str) -> Document:
 
 
 @atomic
+def reassign_technician(work_order_name: str, technician: str, reason: str) -> Document:
+	"""EX09: hand an Open or In Progress work order over to another technician.
+
+	Different from assign_technician(): the work may already be running, so the reason is
+	required and recorded for the audit trail (who changed what, and why).
+	"""
+	work_order = _get_for_action(MAINTENANCE_WORK_ORDER, work_order_name, "write")
+
+	# Same rule as assign_technician(): assigned_technician is a permlevel 1 field.
+	if not work_order.has_permlevel_access_to("assigned_technician", permission_type="write"):
+		frappe.throw(_("Only a Maintenance Manager can reassign technicians."), frappe.PermissionError)
+
+	if work_order.status not in (WorkOrderStatus.OPEN, WorkOrderStatus.IN_PROGRESS):
+		frappe.throw(
+			_("Only Open or In Progress work orders can be reassigned (current: {0}).").format(
+				_(work_order.status)
+			),
+			exc=InvalidStatusTransitionError,
+		)
+
+	reason = (reason or "").strip()
+	if not reason:
+		frappe.throw(_("Please give a reason for the reassignment."), frappe.ValidationError)
+
+	previous = work_order.assigned_technician
+	if previous == technician:
+		return work_order  # idempotent: nothing to change, nothing to record
+
+	work_order.assigned_technician = technician
+	work_order.save()  # the controller validates the technician and queues the notification
+
+	work_order.add_comment(
+		"Info",
+		_("Technician changed from {0} to {1}. Reason: {2}").format(previous, technician, reason),
+	)
+	logger.info(
+		f"Work Order {work_order.name} reassigned from {previous} to {technician} by {frappe.session.user}"
+	)
+	return work_order
+
+
+@atomic
 def start_maintenance(work_order_name: str, actual_start_date: str | None = None) -> Document:
 	work_order = _get_for_action(MAINTENANCE_WORK_ORDER, work_order_name, "write")
 	if work_order.status == WorkOrderStatus.IN_PROGRESS:
@@ -263,6 +324,90 @@ def complete_maintenance(
 
 	logger.info(f"Work Order {work_order.name} completed by {frappe.session.user}")
 	return work_order
+
+
+@atomic
+def cancel_work_order(work_order_name: str, reason: str) -> Document:
+	"""Cancel a COMPLETED work order (Completed -> Cancelled) with a reason. Idempotent.
+
+	Order of checks matters:
+	1. permission first — an unauthorised caller must never learn "already cancelled";
+	2. idempotency — a repeated request returns the current state and writes nothing;
+	3. state — only Completed work can be cancelled (unfinished work is deleted instead);
+	4. save the reason (allow_on_submit field), THEN run the workflow action, because
+	   apply_workflow() reloads the document from the database.
+	The "reason is required" rule stays in before_cancel(); @atomic undoes the reason save
+	if the cancellation fails.
+	"""
+	work_order = _get_for_action(MAINTENANCE_WORK_ORDER, work_order_name, "cancel")
+	if work_order.status == WorkOrderStatus.CANCELLED:
+		return work_order  # idempotent
+
+	if work_order.status != WorkOrderStatus.COMPLETED:
+		frappe.throw(
+			_(
+				"Only Completed work orders can be cancelled (current: {0}). "
+				"A work order that was not completed can be deleted instead."
+			).format(_(work_order.status)),
+			exc=InvalidStatusTransitionError,
+			title=_("Invalid Status"),
+		)
+
+	_save_field_if_given(work_order, "cancellation_reason", reason)
+	work_order = apply_workflow(work_order, WorkOrderAction.CANCEL)
+
+	logger.info(f"Work Order {work_order.name} cancelled by {frappe.session.user}")
+	return work_order
+
+
+BULK_ASSIGN_LIMIT = 50
+
+
+def bulk_assign_technician(work_order_names: list[str], technician: str) -> list[dict]:
+	"""Assign one technician to many work orders. Partial success, one savepoint per item.
+
+	NOT @atomic: one failing item must not undo the items that succeeded. Each item calls
+	assign_technician(), which is @atomic itself — that savepoint undoes exactly the failed
+	item's writes (e.g. technician saved, then the release failed).
+	"""
+	# Request-level checks: fail fast, before any item is touched.
+	frappe.has_permission(MAINTENANCE_WORK_ORDER, "create", throw=True)  # planners only
+	names = list(dict.fromkeys(work_order_names or []))  # unique, keep order
+	if not names:
+		frappe.throw(_("Select at least one work order."), frappe.ValidationError)
+	if len(names) > BULK_ASSIGN_LIMIT:
+		frappe.throw(
+			_("At most {0} work orders can be assigned at once.").format(BULK_ASSIGN_LIMIT),
+			frappe.ValidationError,
+		)
+
+	results = []
+	for name in names:
+		messages_before = len(frappe.local.message_log)
+		try:
+			work_order = assign_technician(name, technician)
+		except Exception as error:
+			# frappe.throw() also queued a message for the browser. The error is reported in the
+			# result instead, so remove it: otherwise a successful request shows red pop-ups.
+			del frappe.local.message_log[messages_before:]
+			if not isinstance(error, frappe.ValidationError | frappe.PermissionError):
+				# Not a business rule -> probably a bug: keep the traceback for developers.
+				frappe.log_error(
+					title=f"Bulk assign failed for {name}",
+					reference_doctype=MAINTENANCE_WORK_ORDER,
+					reference_name=name,
+				)
+			results.append(
+				{
+					"work_order": name,
+					"ok": False,
+					"status": frappe.db.get_value(MAINTENANCE_WORK_ORDER, name, "status"),
+					"error": strip_html(str(error)) or error.__class__.__name__,
+				}
+			)
+		else:
+			results.append({"work_order": name, "ok": True, "status": work_order.status, "error": None})
+	return results
 
 
 # =========================================================================== helpers

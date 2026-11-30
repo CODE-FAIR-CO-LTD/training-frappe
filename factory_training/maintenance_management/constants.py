@@ -61,6 +61,7 @@ class RequestAction:
 	APPROVE = "Approve"
 	REJECT = "Reject"
 	CANCEL = "Cancel"
+	REQUEST_MORE_INFO = "Request More Info"  # EX11
 
 
 # --------------------------------------------------------------------------- Work Order

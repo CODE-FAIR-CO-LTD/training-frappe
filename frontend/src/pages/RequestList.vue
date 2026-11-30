@@ -110,7 +110,7 @@ async function makeWorkOrder(request: MaintenanceRequest) {
 			<li v-for="r in requests.data" :key="r.name" class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
 				<div class="min-w-0 flex-1">
 					<div class="flex items-center gap-2">
-						<span class="font-medium">{{ r.name }}</span>
+						<RouterLink :to="`/requests/${r.name}`" class="font-medium hover:underline">{{ r.name }}</RouterLink>
 						<StatusBadge :status="r.status" />
 						<StatusBadge :status="r.priority" />
 					</div>

@@ -19,9 +19,11 @@
   "serial_number",
   "schedule_section",
   "installation_date",
+  "warranty_expiry_date",
   "column_break_dates",
   "last_maintenance_date",
   "next_maintenance_date",
+  "total_maintenance_cost",
   "description_section",
   "description"
  ],
@@ -114,6 +116,12 @@
    "label": "Installation Date"
   },
   {
+   "description": "Leave empty if the machine has no warranty. Cannot be before the Installation Date.",
+   "fieldname": "warranty_expiry_date",
+   "fieldtype": "Date",
+   "label": "Warranty Expiry Date"
+  },
+  {
    "fieldname": "column_break_dates",
    "fieldtype": "Column Break"
   },
@@ -130,6 +138,15 @@
    "label": "Next Maintenance Date"
   },
   {
+   "default": "0",
+   "description": "Sum of all completed work orders. Updated by a background job.",
+   "fieldname": "total_maintenance_cost",
+   "fieldtype": "Currency",
+   "label": "Total Maintenance Cost",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "description_section",
    "fieldtype": "Section Break",
    "label": "Description"
@@ -142,7 +159,7 @@
  ],
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-11-30 12:10:06.275029",
+ "modified": "2026-12-02 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Maintenance Management",
  "name": "Machine",

@@ -97,6 +97,34 @@ def complete_maintenance(
 	return work_order_response(doc, changed=doc.status != previous_status)
 
 
+@frappe.whitelist(methods=["POST"])
+def reassign_technician(work_order: str, technician: str, reason: str) -> dict:
+	"""EX09: move an Open / In Progress work order to another technician (reason required)."""
+	previous = frappe.db.get_value(MAINTENANCE_WORK_ORDER, work_order, "assigned_technician")
+	doc = maintenance_service.reassign_technician(work_order, technician, reason)
+	return work_order_response(doc, changed=doc.assigned_technician != previous)
+
+
+@frappe.whitelist(methods=["POST"])
+def cancel_work_order(work_order: str, reason: str) -> dict:
+	"""Cancel a Completed work order. Repeating the call returns ``"changed": false``."""
+	previous_status = frappe.db.get_value(MAINTENANCE_WORK_ORDER, work_order, "status")
+	doc = maintenance_service.cancel_work_order(work_order, reason=reason)
+	return work_order_response(doc, changed=doc.status != previous_status)
+
+
+@frappe.whitelist(methods=["POST"])
+def bulk_assign_technician(work_orders: list | str, technician: str) -> dict:
+	"""Assign ``technician`` to every work order in ``work_orders`` (JSON array or string)."""
+	names = frappe.parse_json(work_orders) if isinstance(work_orders, str) else work_orders
+	if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+		frappe.throw(_("work_orders must be a list of work order names."), frappe.ValidationError)
+
+	results = maintenance_service.bulk_assign_technician(names, technician)
+	succeeded = sum(1 for result in results if result["ok"])
+	return {"results": results, "succeeded": succeeded, "failed": len(results) - succeeded}
+
+
 def _parse_parts(parts: list | str | None) -> list[dict]:
 	"""Validate the *shape* of the input. Business rules (quantity > 0, active part, prices)
 	are checked by the Work Order controller — not repeated here."""

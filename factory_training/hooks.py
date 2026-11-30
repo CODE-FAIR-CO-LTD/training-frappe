@@ -42,7 +42,20 @@ fixtures = [
 	{
 		"dt": "Workflow Action Master",
 		"filters": [
-			["name", "in", ["Send for Review", "Approve", "Reject", "Cancel", "Release", "Start", "Complete"]]
+			[
+				"name",
+				"in",
+				[
+					"Send for Review",
+					"Approve",
+					"Reject",
+					"Cancel",
+					"Request More Info",
+					"Release",
+					"Start",
+					"Complete",
+				],
+			]
 		],
 	},
 	{
@@ -78,6 +91,10 @@ doc_events = {
 scheduler_events = {
 	"daily": [
 		"factory_training.maintenance_management.jobs.maintenance_reminders.send_upcoming_maintenance_reminders",
+		"factory_training.maintenance_management.jobs.preventive_plans.run_preventive_plans",
+	],
+	"weekly": [
+		"factory_training.maintenance_management.jobs.overdue_work_orders.send_overdue_work_order_notifications",
 	],
 }
 

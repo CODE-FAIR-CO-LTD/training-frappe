@@ -10,7 +10,7 @@ Why a separate module for arithmetic?
 Formulas
     row.amount         = row.quantity * row.unit_cost
     total_parts_cost   = sum(row.amount)
-    total_labor_cost   = labor_hours * labor_rate
+    total_labor_cost   = (labor_hours + overtime_hours * OVERTIME_MULTIPLIER) * labor_rate
     total_cost         = total_labor_cost + total_parts_cost
 """
 
@@ -21,6 +21,10 @@ from frappe import _
 from frappe.utils import flt
 
 from factory_training.maintenance_management.constants import SPARE_PART
+
+# EX10: overtime is paid at 150 % of the normal labor rate. A named constant instead of a
+# "magic number" 1.5 inside the formula: readers see what it means, tests can refer to it.
+OVERTIME_MULTIPLIER = 1.5
 
 if TYPE_CHECKING:
 	from factory_training.maintenance_management.doctype.maintenance_work_order.maintenance_work_order import (
@@ -84,5 +88,6 @@ def calculate_maintenance_cost(doc: "MaintenanceWorkOrder") -> None:
 		total_parts_cost += row.amount
 
 	doc.total_parts_cost = flt(total_parts_cost, doc.precision("total_parts_cost"))
-	doc.total_labor_cost = flt(flt(doc.labor_hours) * flt(doc.labor_rate), doc.precision("total_labor_cost"))
+	paid_hours = flt(doc.labor_hours) + flt(doc.get("overtime_hours")) * OVERTIME_MULTIPLIER
+	doc.total_labor_cost = flt(paid_hours * flt(doc.labor_rate), doc.precision("total_labor_cost"))
 	doc.total_cost = flt(doc.total_labor_cost + doc.total_parts_cost, doc.precision("total_cost"))

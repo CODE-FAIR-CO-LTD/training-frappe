@@ -40,5 +40,11 @@
   "name": "Complete",
   "workflow_action_name": "Complete",
   "modified": "2026-11-30 12:00:00.000000"
+ },
+ {
+  "doctype": "Workflow Action Master",
+  "name": "Request More Info",
+  "workflow_action_name": "Request More Info",
+  "modified": "2026-12-01 09:00:00.000000"
  }
 ]

@@ -26,7 +26,7 @@ See docs/WORKFLOW_GUIDE.md for the diagram.
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import getdate, now_datetime, today
+from frappe.utils import add_days, getdate, now_datetime, today
 
 from factory_training.maintenance_management.constants import (
 	MACHINE,
@@ -47,7 +47,8 @@ from factory_training.maintenance_management.utils import is_maintenance_manager
 # administrator can edit in the UI, this table is a business invariant that code relies on.
 ALLOWED_TRANSITIONS = {
 	RequestStatus.DRAFT: {RequestStatus.OPEN},
-	RequestStatus.OPEN: {RequestStatus.APPROVED, RequestStatus.REJECTED},
+	# EX11: a manager may send an Open request back to the requester ("Request More Info").
+	RequestStatus.OPEN: {RequestStatus.APPROVED, RequestStatus.REJECTED, RequestStatus.DRAFT},
 	RequestStatus.APPROVED: {RequestStatus.CANCELLED},
 	RequestStatus.REJECTED: set(),
 	RequestStatus.CANCELLED: set(),
@@ -63,6 +64,14 @@ STATUS_DOCSTATUS = {
 
 MIN_PROBLEM_DESCRIPTION_LENGTH = 10
 
+# EX06: Service Level Agreement — how many days the maintenance team has per priority.
+SLA_DAYS = {
+	"Urgent": 1,
+	"High": 3,
+	"Medium": 7,
+	"Low": 14,
+}
+
 
 class MaintenanceRequest(Document):
 	# begin: auto-generated types
@@ -74,6 +83,7 @@ class MaintenanceRequest(Document):
 		from frappe.types import DF
 
 		amended_from: DF.Link | None
+		due_date: DF.Date | None
 		machine: DF.Link
 		machine_name: DF.Data | None
 		naming_series: DF.Literal["MR-.YYYY.-"]
@@ -100,6 +110,7 @@ class MaintenanceRequest(Document):
 
 	def validate(self):
 		# Runs on insert, save and submit (not on cancel).
+		self.set_due_date()
 		self.validate_machine()
 		self.validate_request_date()
 		self.validate_problem_description()
@@ -137,6 +148,16 @@ class MaintenanceRequest(Document):
 		self.status = RequestStatus.CANCELLED
 
 	# ------------------------------------------------------------------ validations
+	def set_due_date(self):
+		"""EX06: due_date is derived from request_date and priority — always on the server.
+
+		In validate() (not before_save) because validate() also runs on submit, and because
+		it overwrites whatever value a client sent. The field is read only in the UI, but
+		read_only is only a UI hint: the REST API would accept any value.
+		"""
+		days = SLA_DAYS.get(self.priority)
+		self.due_date = add_days(getdate(self.request_date), days) if self.request_date and days else None
+
 	def set_requested_by(self):
 		# A manager may log a request on behalf of an operator; everybody else always
 		# requests for themselves.
@@ -199,6 +220,18 @@ class MaintenanceRequest(Document):
 				),
 				exc=InvalidStatusTransitionError,
 				title=_("Invalid Status Change"),
+			)
+
+		# EX11: sending a request back is only useful if the requester learns what is missing.
+		# The rule lives here (not only in the service) so the Desk workflow button obeys it too.
+		if (
+			old_status == RequestStatus.OPEN
+			and self.status == RequestStatus.DRAFT
+			and not (self.review_comment or "").strip()
+		):
+			frappe.throw(
+				_("Enter a Review Comment that tells the requester which information is missing."),
+				title=_("Review Comment Required"),
 			)
 
 		# During submit() Frappe has already set docstatus = 1 before calling validate(),

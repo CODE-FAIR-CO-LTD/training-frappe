@@ -32,6 +32,7 @@ from frappe.utils import flt, get_datetime, getdate, now_datetime
 
 from factory_training.maintenance_management.constants import (
 	MACHINE,
+	MACHINE_CATEGORY,
 	MAINTENANCE_REQUEST,
 	MAINTENANCE_SETTINGS,
 	MAINTENANCE_WORK_ORDER,
@@ -41,12 +42,16 @@ from factory_training.maintenance_management.constants import (
 	Role,
 	WorkOrderStatus,
 )
+from factory_training.maintenance_management.doctype.machine_category.machine_category import (
+	is_active_technician,
+)
 from factory_training.maintenance_management.exceptions import (
 	DuplicateWorkOrderError,
 	IncompleteWorkOrderError,
 	InvalidStatusTransitionError,
 	InvalidTechnicianError,
 	MachineNotServiceableError,
+	OverlappingWorkOrderError,
 )
 from factory_training.maintenance_management.services.maintenance_cost_service import (
 	calculate_maintenance_cost,
@@ -79,6 +84,9 @@ class MaintenanceWorkOrder(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
+		from factory_training.maintenance_management.doctype.maintenance_checklist_item.maintenance_checklist_item import (
+			MaintenanceChecklistItem,
+		)
 		from factory_training.maintenance_management.doctype.maintenance_work_order_part.maintenance_work_order_part import (
 			MaintenanceWorkOrderPart,
 		)
@@ -88,6 +96,7 @@ class MaintenanceWorkOrder(Document):
 		amended_from: DF.Link | None
 		assigned_technician: DF.Link | None
 		cancellation_reason: DF.SmallText | None
+		checklist: DF.Table[MaintenanceChecklistItem]
 		findings: DF.Text | None
 		labor_hours: DF.Float
 		labor_rate: DF.Currency
@@ -95,6 +104,7 @@ class MaintenanceWorkOrder(Document):
 		machine_name: DF.Data | None
 		maintenance_request: DF.Link | None
 		maintenance_type: DF.Literal["Corrective", "Preventive", "Inspection"]
+		overtime_hours: DF.Float
 		parts: DF.Table[MaintenanceWorkOrderPart]
 		planned_end_date: DF.Date | None
 		planned_start_date: DF.Date | None
@@ -114,6 +124,29 @@ class MaintenanceWorkOrder(Document):
 		self.status = WorkOrderStatus.DRAFT
 		if not self.labor_rate:
 			self.labor_rate = frappe.db.get_single_value(MAINTENANCE_SETTINGS, "default_labor_rate") or 0
+		self.set_default_technician()
+
+	def set_default_technician(self):
+		"""EX04: a NEW work order without a technician gets the category's default technician.
+
+		before_insert (not validate) on purpose: the default applies once, when the work order
+		is created. Later saves must never overwrite a technician a manager chose or removed.
+		"""
+		if self.assigned_technician:
+			return  # an explicit choice always wins
+
+		# machine may still be empty here: it is fetched from the request during validate().
+		machine = self.machine or (
+			self.maintenance_request
+			and frappe.db.get_value(MAINTENANCE_REQUEST, self.maintenance_request, "machine")
+		)
+		category = machine and frappe.db.get_value(MACHINE, machine, "machine_category")
+		default = category and frappe.db.get_value(MACHINE_CATEGORY, category, "default_technician")
+
+		# The default may have been disabled after it was chosen. Skipping it keeps work order
+		# creation working; validate_assigned_technician() would otherwise reject the document.
+		if default and is_active_technician(default):
+			self.assigned_technician = default
 
 	def validate(self):
 		self.validate_maintenance_request()
@@ -123,6 +156,7 @@ class MaintenanceWorkOrder(Document):
 		self.validate_assigned_technician()
 		self.set_execution_timestamps()
 		self.validate_dates()
+		self.validate_no_overlapping_work_order()
 		self.validate_parts()
 		set_unit_costs_from_master(self)
 		calculate_maintenance_cost(self)
@@ -137,9 +171,14 @@ class MaintenanceWorkOrder(Document):
 		if self.has_value_changed("status") and self.status == WorkOrderStatus.IN_PROGRESS:
 			frappe.get_doc(MACHINE, self.machine).mark_under_maintenance()
 
-		if self.status == WorkOrderStatus.OPEN and (
-			self.has_value_changed("status") or self.has_value_changed("assigned_technician")
-		):
+		# Notify the technician when the work is released to them, and when somebody else
+		# takes over an Open or In Progress work order (EX09: reassignment).
+		released = self.status == WorkOrderStatus.OPEN and self.has_value_changed("status")
+		reassigned = self.status in (
+			WorkOrderStatus.OPEN,
+			WorkOrderStatus.IN_PROGRESS,
+		) and self.has_value_changed("assigned_technician")
+		if self.assigned_technician and (released or reassigned):
 			frappe.enqueue(
 				"factory_training.maintenance_management.jobs.notifications.notify_technician_assignment",
 				queue="short",
@@ -157,6 +196,7 @@ class MaintenanceWorkOrder(Document):
 		frappe.get_doc(MACHINE, self.machine).record_completed_maintenance(
 			self.actual_end_date, finished_work_order=self.name
 		)
+		self.queue_machine_cost_update()
 
 	def before_cancel(self):
 		if not (self.cancellation_reason or "").strip():
@@ -169,6 +209,19 @@ class MaintenanceWorkOrder(Document):
 	def on_cancel(self):
 		# The cancelled work must no longer count as the machine's last maintenance.
 		frappe.get_doc(MACHINE, self.machine).recalculate_maintenance_dates()
+		self.queue_machine_cost_update()
+
+	def queue_machine_cost_update(self):
+		# Only completed work counts, so only submit and cancel change the total.
+		# enqueue_after_commit=True: the job is queued only if this transaction commits, and it
+		# then reads the committed work order. The sum over the machine's whole history can be
+		# slow, so it does not belong in the technician's "Complete" request.
+		frappe.enqueue(
+			"factory_training.maintenance_management.jobs.machine_costs.update_machine_total_cost",
+			queue="short",
+			enqueue_after_commit=True,
+			machine=self.machine,
+		)
 
 	# ------------------------------------------------------------------ validations
 	def validate_maintenance_request(self):
@@ -328,6 +381,47 @@ class MaintenanceWorkOrder(Document):
 				_("Actual End Date cannot be before Actual Start Date."), title=_("Invalid Date Range")
 			)
 
+	def validate_no_overlapping_work_order(self):
+		"""One machine can only be serviced by one active work order at a time."""
+		if not (self.planned_start_date and self.planned_end_date):
+			return
+		if not self.is_new() and not any(
+			self.has_value_changed(field) for field in ("machine", "planned_start_date", "planned_end_date")
+		):
+			return
+
+		# Two managers saving at the same moment would both pass the check below. Locking the
+		# machine row (SELECT ... FOR UPDATE) makes the second transaction wait until the first
+		# one commits, so it sees the first work order. Lock only when a check is needed.
+		frappe.db.get_value(MACHINE, self.machine, "name", for_update=True)
+
+		WorkOrder = frappe.qb.DocType(MAINTENANCE_WORK_ORDER)
+		conflict = (
+			frappe.qb.from_(WorkOrder)
+			.select(WorkOrder.name, WorkOrder.planned_start_date, WorkOrder.planned_end_date)
+			.where(WorkOrder.machine == self.machine)
+			.where(WorkOrder.name != self.name)
+			.where(WorkOrder.docstatus == 0)
+			.where(WorkOrder.status.isin(WorkOrderStatus.ACTIVE))
+			# inclusive ranges overlap when: other.start <= self.end AND other.end >= self.start
+			.where(WorkOrder.planned_start_date <= self.planned_end_date)
+			.where(WorkOrder.planned_end_date >= self.planned_start_date)
+			.limit(1)
+			.run(as_dict=True)
+		)
+		if conflict:
+			other = conflict[0]
+			frappe.throw(
+				_("Machine {0} is already planned for work order {1} from {2} to {3}.").format(
+					frappe.bold(self.machine),
+					frappe.bold(other.name),
+					frappe.format(other.planned_start_date, "Date"),
+					frappe.format(other.planned_end_date, "Date"),
+				),
+				exc=OverlappingWorkOrderError,
+				title=_("Overlapping Work Order"),
+			)
+
 	def validate_parts(self):
 		for row in self.get("parts"):
 			# non_negative=1 in the child DocType already rejects negative numbers;
@@ -354,6 +448,12 @@ class MaintenanceWorkOrder(Document):
 			missing.append(_("Actual Start Date"))
 		if not self.actual_end_date:
 			missing.append(_("Actual End Date"))
+
+		# EX05: every mandatory checklist item must be done. Collected into the same list, so
+		# the technician sees ALL missing information in one message.
+		open_items = [row.item for row in self.get("checklist") if row.is_mandatory and not row.is_done]
+		if open_items:
+			missing.append(_("Checklist: {0}").format(", ".join(open_items)))
 
 		if missing:
 			frappe.throw(

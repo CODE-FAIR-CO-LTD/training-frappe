@@ -48,6 +48,8 @@ class Machine(Document):
 		next_maintenance_date: DF.Date | None
 		serial_number: DF.Data | None
 		status: DF.Literal["Active", "Under Maintenance", "Inactive", "Retired"]
+		total_maintenance_cost: DF.Currency
+		warranty_expiry_date: DF.Date | None
 	# end: auto-generated types
 
 	def before_insert(self):
@@ -90,6 +92,14 @@ class Machine(Document):
 		if last and next_date and next_date <= last:
 			frappe.throw(
 				_("Next Maintenance Date must be after the Last Maintenance Date."), title=_("Invalid Date")
+			)
+
+		# EX02: a warranty starts when the machine is installed, so it cannot end before that.
+		# An expired warranty (in the past) is normal data and therefore allowed.
+		warranty = getdate(self.warranty_expiry_date) if self.warranty_expiry_date else None
+		if installation and warranty and warranty < installation:
+			frappe.throw(
+				_("Warranty Expiry Date cannot be before the Installation Date."), title=_("Invalid Date")
 			)
 
 	def validate_status_change(self):

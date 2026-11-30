@@ -9,7 +9,7 @@
   "send_email_alert": 0,
   "enable_action_confirmation": 0,
   "workflow_state_field": "status",
-  "modified": "2026-11-30 12:00:00.000000",
+  "modified": "2026-12-01 12:00:00.000000",
   "states": [
    {
     "doctype": "Workflow Document State",
@@ -104,6 +104,15 @@
     "next_state": "Rejected",
     "allowed": "Maintenance Manager",
     "allow_self_approval": 0,
+    "send_email_to_creator": 0
+   },
+   {
+    "doctype": "Workflow Transition",
+    "state": "Open",
+    "action": "Request More Info",
+    "next_state": "Draft",
+    "allowed": "Maintenance Manager",
+    "allow_self_approval": 1,
     "send_email_to_creator": 0
    },
    {

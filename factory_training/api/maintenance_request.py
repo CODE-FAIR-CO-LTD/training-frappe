@@ -3,6 +3,7 @@
     POST /api/method/factory_training.api.maintenance_request.create_request
     POST /api/method/factory_training.api.maintenance_request.approve_request
     POST /api/method/factory_training.api.maintenance_request.reject_request
+    POST /api/method/factory_training.api.maintenance_request.request_more_info   (EX11)
 
 ``methods=["POST"]``: these actions change data, so they must not be callable with GET
 (a GET can be triggered by a link, an <img> tag or a browser prefetch).
@@ -50,4 +51,12 @@ def reject_request(request: str, review_comment: str) -> dict:
 	"""Reject an Open request. A review comment is required."""
 	previous_status = frappe.db.get_value(MAINTENANCE_REQUEST, request, "status")
 	doc = maintenance_service.reject_maintenance_request(request, review_comment=review_comment)
+	return request_response(doc, changed=doc.status != previous_status)
+
+
+@frappe.whitelist(methods=["POST"])
+def request_more_info(request: str, review_comment: str) -> dict:
+	"""EX11: send an Open request back to the requester (Open -> Draft) with a question."""
+	previous_status = frappe.db.get_value(MAINTENANCE_REQUEST, request, "status")
+	doc = maintenance_service.request_more_info(request, review_comment=review_comment)
 	return request_response(doc, changed=doc.status != previous_status)

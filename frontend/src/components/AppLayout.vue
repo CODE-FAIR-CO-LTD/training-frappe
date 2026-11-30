@@ -4,7 +4,7 @@ import { call } from 'frappe-ui'
 import { computed } from 'vue'
 import { useSession } from '@/composables/useSession'
 
-const { fullName, user, isManager, hasRole } = useSession()
+const { fullName, user, isManager, isTechnician, hasRole } = useSession()
 
 const navigation = computed(() => {
 	const items = [
@@ -16,6 +16,7 @@ const navigation = computed(() => {
 			icon: 'lucide-package',
 			show: !hasRole('Maintenance User') || isManager.value,
 		},
+		{ label: 'งานของฉัน', to: '/my-work-orders', icon: 'lucide-hard-hat', show: isTechnician.value },
 		{ label: 'คำขอซ่อมบำรุง', to: '/requests', icon: 'lucide-clipboard-list', show: true },
 		{
 			label: 'ใบสั่งงานซ่อม',

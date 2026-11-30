@@ -45,3 +45,9 @@ class IncompleteWorkOrderError(frappe.ValidationError):
 
 class MachineNotServiceableError(frappe.ValidationError):
 	"""The machine is Inactive or Retired, so it cannot receive maintenance requests."""
+
+
+class OverlappingWorkOrderError(frappe.ValidationError):
+	"""Another active work order of the same machine is planned in an overlapping date range."""
+
+	http_status_code = 409

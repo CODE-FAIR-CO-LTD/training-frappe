@@ -8,6 +8,13 @@ const routes = [
 	{ path: '/spare-parts', name: 'SpareParts', component: () => import('@/pages/SparePartList.vue') },
 	{ path: '/requests', name: 'Requests', component: () => import('@/pages/RequestList.vue') },
 	{ path: '/requests/new', name: 'NewRequest', component: () => import('@/pages/RequestNew.vue') },
+	// After /requests/new, otherwise "new" would be treated as a request name.
+	{
+		path: '/requests/:name',
+		name: 'Request',
+		component: () => import('@/pages/RequestDetail.vue'),
+		props: true,
+	},
 	{ path: '/work-orders', name: 'WorkOrders', component: () => import('@/pages/WorkOrderList.vue') },
 	{
 		path: '/work-orders/:name',
@@ -15,6 +22,7 @@ const routes = [
 		component: () => import('@/pages/WorkOrderDetail.vue'),
 		props: true,
 	},
+	{ path: '/my-work-orders', name: 'MyWorkOrders', component: () => import('@/pages/MyWorkOrders.vue') },
 	{ path: '/reports', name: 'Reports', component: () => import('@/pages/Reports.vue') },
 	{ path: '/:pathMatch(.*)*', redirect: '/' },
 ]
