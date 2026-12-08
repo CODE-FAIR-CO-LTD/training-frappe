@@ -34,6 +34,16 @@ Maintenance Work Order (submittable + workflow), Maintenance Work Order Part (ch
 
 ขั้นตอนเต็ม (ทั้ง Frappe Manager/Docker และ bench แบบปกติ) อยู่ที่ [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)
 
+ติดตั้งเครื่องมือฝั่งเครื่องตัวเองก่อน (`fm`, `bench`, `ruff`, `pre-commit` ตามเวอร์ชันที่ล็อกไว้ใน `tools/requirements.txt`):
+
+```bash
+git clone <url-ของ-repo-นี้> training-frappe && cd training-frappe
+./tools/setup.sh                  # สร้าง .venv ด้วย Python 3.13 (ต้องมี git และ uv หรือ python3.13)
+source .venv/bin/activate         # ทำทุกครั้งที่เปิด terminal ใหม่
+```
+
+> `.venv` นี้ใช้ Python **3.13** เพราะ Frappe Manager ยังไม่รองรับ 3.14 ส่วน Frappe เองรันบน Python **3.14** ภายใน bench (คนละ environment กัน)
+
 ```bash
 # ภายใน bench ที่มี Frappe v16 (อย่าติดตั้งทับ site ที่ใช้งานอยู่แล้ว — สร้าง site ใหม่)
 bench get-app <url-ของ-repo-นี้>
@@ -72,6 +82,7 @@ bench --site ft-test.localhost run-tests --app factory_training
 │   ├── setup/                        # after_install + sample data (ข้อมูลสมมติ)
 │   └── www/maintenance.py            # หน้า host ของ Vue frontend
 ├── frontend/                         # Vue 3 + frappe-ui (optional)
+├── tools/                            # setup.sh + requirements สำหรับ .venv ของเครื่องมือ CLI (fm, bench, ruff)
 ├── docs/                             # เอกสารผู้เรียน (ภาษาไทย) + บทเรียน + แบบฝึกหัด
 ├── instructor/                       # สำหรับผู้สอนเท่านั้น: เฉลย, rubric, คู่มือ review
 └── .github/pull_request_template.md

@@ -1,0 +1,19 @@
+# Host-side CLI tools for this project (NOT the Frappe app's dependencies — Frappe runs
+# on Python 3.14 inside the bench). Installed into ./.venv by tools/setup.sh on Python 3.13.
+#
+# After editing this file, regenerate the lock file from the repo root:
+#   uv pip compile tools/requirements.in --universal --python-version 3.13 --generate-hashes -o tools/requirements.txt
+
+# Frappe Manager (path A, Docker). 0.19+ requires Python >=3.13,<3.14. On Python 3.14, pip
+# silently falls back to 0.18.0, which crashes on import:
+#   ValueError: Field `alg` in JSONObject `Header` has no type annotation.
+# 0.19.0 is the version this project was built and tested with (0.20.0 renames fm -> fmx).
+frappe-manager==0.19.0
+
+# bench CLI (path B, bench without Docker). `bench init` must still be given Python 3.14:
+#   bench init frappe-bench --frappe-branch version-16 --python "$(uv python find 3.14)"
+frappe-bench==5.31.1
+
+# Lint — same ruff version as .pre-commit-config.yaml
+ruff==0.14.10
+pre-commit

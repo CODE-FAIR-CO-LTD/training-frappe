@@ -33,9 +33,11 @@ flowchart LR
 | สิ่งที่ใช้ | เวอร์ชันที่ทดสอบแล้วในโปรเจกต์นี้ |
 |---|---|
 | Frappe Framework | **16.61.0** (branch `version-16`) |
-| Python | **3.14.2** (Frappe v16 ต้องการ `>=3.14,<3.15`) |
+| Python (ใน bench) | **3.14.2** (Frappe v16 ต้องการ `>=3.14,<3.15`) |
+| Python (เครื่องมือ CLI ใน `.venv`) | **3.13** — `./tools/setup.sh` สร้างให้ (Frappe Manager ต้องการ `>=3.13,<3.14`) |
+| Frappe Manager (`fm`) | 0.19.0 |
 | Node.js | **24** (Frappe v16 ต้องการ `node >= 24`) |
-| bench CLI | 5.31 |
+| bench CLI | 5.31.1 |
 | MariaDB | 10.6.28 (Frappe v16 รองรับ 10.6 – 11.8) |
 | Redis | 8 (image `redis:8-alpine` ของ Frappe Manager) |
 | frappe-ui (frontend เสริม) | 1.2.0 |
@@ -89,10 +91,19 @@ sudo apt install -y git curl
 ### 3.1 ติดตั้ง Frappe Manager
 
 ```bash
-pipx install frappe-manager      # หรือ: uv tool install frappe-manager
-fm --version                     # ทดสอบกับ 0.19.0
+git clone <url-ของ-repo-นี้> training-frappe && cd training-frappe
+./tools/setup.sh                 # สร้าง .venv (Python 3.13) พร้อม fm, bench, ruff, pre-commit ตาม tools/requirements.txt
+source .venv/bin/activate        # ทำทุกครั้งที่เปิด terminal ใหม่
+fm --version                     # ต้องได้ 0.19.0
 docker info                      # ต้องไม่ error — ถ้า error ให้เปิด Docker Desktop ก่อน
 ```
+
+`tools/setup.sh` ต้องมี `git` และ [uv](https://docs.astral.sh/uv/) (แนะนำ: `curl -LsSf https://astral.sh/uv/install.sh | sh` — uv ดาวน์โหลด Python 3.13 ให้เอง) หรือมี `python3.13` อยู่ในเครื่อง สคริปต์รันซ้ำได้ ถ้า `.venv` เดิมสร้างด้วย Python เวอร์ชันอื่นจะสร้างใหม่ให้
+
+> **ทำไมไม่ `pipx install frappe-manager` ตรง ๆ:** Frappe Manager 0.19 ขึ้นไปรองรับเฉพาะ Python 3.13
+> ถ้า pipx ใช้ Python 3.14 (เช่น เพราะเห็นว่า Frappe v16 ใช้ 3.14) pip จะถอยไปติดตั้ง fm 0.18.0 โดยไม่เตือน
+> แล้ว `fm` จะพังตั้งแต่เริ่มด้วย `ValueError: Field 'alg' in JSONObject 'Header' has no type annotation.`
+> Python 3.14 ใช้ *ภายใน* bench เท่านั้น — ส่วน `fm` รันบนเครื่องคุณ ถ้าเคยติดตั้งแบบนั้นไว้ให้ `pipx uninstall frappe-manager` ก่อน
 
 ### 3.2 ตรวจสอบของเดิมก่อนสร้าง (อย่าข้ามขั้นนี้)
 
@@ -205,20 +216,24 @@ source ~/.bashrc
 nvm install 24
 npm install -g yarn
 
-# bench CLI
-uv tool install frappe-bench        # หรือ: pipx install frappe-bench
-bench --version
+# bench CLI: ใช้ตัวใน .venv ของ repo (เวอร์ชันล็อกไว้)
+git clone <url-ของ-repo-นี้> ~/work/training-frappe && cd ~/work/training-frappe
+./tools/setup.sh && source .venv/bin/activate
+bench --version                     # 5.31.1
 ```
 
 **macOS**
 
 ```bash
-brew install python@3.14 mariadb redis node@24 pkg-config
+brew install python@3.14 mariadb redis node@24 pkg-config uv
 brew services start mariadb
 brew services start redis
 npm install -g yarn
-pipx install frappe-bench           # หรือ uv tool install frappe-bench
+git clone <url-ของ-repo-นี้> ~/work/training-frappe && cd ~/work/training-frappe
+./tools/setup.sh && source .venv/bin/activate    # bench CLI จาก .venv ของ repo
 ```
+
+> `.venv` ใช้ Python 3.13 แต่ bench ต้องสร้าง env ของ Frappe ด้วย 3.14 — จึงต้องใส่ `--python` ตอน `bench init` เสมอ (หัวข้อ 4.3)
 
 ตรวจว่า MariaDB อยู่ในช่วงที่ Frappe v16 รองรับ (10.6 – 11.8): `mariadb --version`
 (Frappe จะเตือนตอนสร้าง site ถ้าเวอร์ชันเก่ากว่า 10.6 หรือใหม่กว่า 11.8)
@@ -428,6 +443,7 @@ Backend และบทเรียนส่วนใหญ่ **ไม่ต้
 
 | อาการ | สาเหตุ | วิธีแก้ |
 |---|---|---|
+| รัน `fm` แล้วพังทันที: `ValueError: Field 'alg' in JSONObject 'Header' has no type annotation.` | ติดตั้ง Frappe Manager ด้วย Python 3.14 → pip ถอยไปลง fm 0.18.0 ซึ่งใช้ certbot/josepy รุ่นที่ไม่รองรับ 3.14 | `pipx uninstall frappe-manager` แล้วใช้ `./tools/setup.sh` + `source .venv/bin/activate` (หัวข้อ 3.1) |
 | `install-app` ล้มด้วย `ModuleNotFoundError: No module named 'factory_training.factory_training'` | `bench new-app` สร้าง module ชื่อ "Factory Training" ไว้ แล้วเราเปลี่ยนเป็น "Maintenance Management" แต่ module map เก่ายังค้างใน Redis cache | `bench --site <site> clear-cache` แล้ว install ใหม่ |
 | Notification ไม่มา, ใน RQ มี failed job: `ModuleNotFoundError: No module named 'factory_training'` | worker เริ่มทำงานก่อนติดตั้ง app (หรือก่อนแก้โค้ด) | รีสตาร์ต worker (หัวข้อ 3.7 หรือหยุด/เริ่ม `bench start`) failed job สั่ง requeue ได้จาก RQ หรือสั่งงานใหม่ |
 | Error Log มี "Failed to send notification email" | ยังไม่ได้ตั้ง outgoing Email Account — notification ในระบบ (กระดิ่ง) ยังทำงานปกติ | ตั้ง Email Account ใน Desk ถ้าต้องการอีเมล บน FM มี Mailpit ไว้ดูอีเมลทดสอบที่ http://factory-training.localhost/mailpit (ต้องตั้ง SMTP ชี้ไปที่ Mailpit เอง) |

@@ -181,7 +181,7 @@ bench --site ft-test.localhost run-tests --module factory_training.exercises.tes
 bench --site ft-test.localhost set-config enable_exercise_tests 0
 bench --site ft-test.localhost run-tests --app factory_training
 
-# 3) lint
+# 3) lint (รันบนเครื่องคุณ — ruff มาจาก .venv: source .venv/bin/activate)
 ruff check factory_training && ruff format --check factory_training
 
 git add -A && git commit -m "feat(machine): add warranty expiry date with validation"
