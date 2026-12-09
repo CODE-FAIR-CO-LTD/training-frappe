@@ -36,3 +36,44 @@ def work_order_response(doc: Document, *, changed: bool = True) -> dict:
 		"total_cost": doc.total_cost,
 		"changed": changed,
 	}
+
+
+def machine_history_response(
+	machine: str,
+	machine_name: str,
+	start: int,
+	page_length: int,
+	items: list[dict],
+	has_more: bool,
+) -> dict:
+	"""Return a fixed payload shape for machine maintenance history."""
+	return {
+		"machine": machine,
+		"machine_name": machine_name,
+		"start": start,
+		"page_length": page_length,
+		"has_more": has_more,
+		"work_orders": [
+			{
+				"name": item.get("name"),
+				"status": item.get("status"),
+				"maintenance_type": item.get("maintenance_type"),
+				"maintenance_request": item.get("maintenance_request"),
+				"technician_name": item.get("technician_name"),
+				"actual_start_date": item.get("actual_start_date"),
+				"actual_end_date": item.get("actual_end_date"),
+				"labor_hours": item.get("labor_hours"),
+				"total_cost": float(item.get("total_cost") or 0),
+				"parts": [
+					{
+						"spare_part": part.get("spare_part"),
+						"part_name": part.get("part_name"),
+						"quantity": part.get("quantity"),
+						"amount": part.get("amount"),
+					}
+					for part in item.get("parts", [])
+				],
+			}
+			for item in items
+		],
+	}

@@ -22,6 +22,7 @@ None of them loops over documents and queries inside the loop (no N+1 queries).
 """
 
 import frappe
+from frappe import _
 from frappe.query_builder import Case
 from frappe.query_builder.functions import Coalesce, Count, Sum
 from frappe.utils import add_days, getdate, today
@@ -179,12 +180,36 @@ def get_technician_workload(from_date: str | None = None, to_date: str | None = 
 
 
 def get_machine_history(machine: str) -> list[dict]:
-	"""Completed and cancelled work orders of a machine, with the parts used.
+	"""All completed and cancelled work orders for a machine, with parts used."""
+	work_orders, _ = _get_machine_history_rows(machine, start=0, page_length=None)
+	return work_orders
 
-	Two queries in total, however many work orders there are:
-	1. the work orders, 2. all their parts (``parent IN (...)``), grouped in Python.
-	"""
-	work_orders = frappe.qb.get_query(
+
+def get_machine_history_page(
+	machine: str,
+	start: int = 0,
+	page_length: int = 20,
+) -> tuple[list[dict], bool]:
+	"""Return one page of completed and cancelled work orders and whether more remain."""
+	start_offset = int(start)
+	limit = int(page_length)
+
+	if start_offset < 0:
+		frappe.throw(_("start must be greater than or equal to 0"), frappe.ValidationError)
+	if not (1 <= limit <= 100):
+		frappe.throw(_("page_length must be between 1 and 100"), frappe.ValidationError)
+
+	return _get_machine_history_rows(machine, start=start_offset, page_length=limit)
+
+
+def _get_machine_history_rows(
+	machine: str,
+	*,
+	start: int,
+	page_length: int | None,
+) -> tuple[list[dict], bool]:
+	"""Load work orders and all their parts in two queries, with optional pagination."""
+	rows = frappe.qb.get_query(
 		MAINTENANCE_WORK_ORDER,
 		fields=[
 			"name",
@@ -204,16 +229,28 @@ def get_machine_history(machine: str) -> list[dict]:
 		],
 		filters={"machine": machine, "docstatus": ["in", [1, 2]]},
 		order_by="actual_end_date desc",
+		offset=start,
+		limit=page_length + 1 if page_length is not None else None,
 		ignore_permissions=False,
 	).run(as_dict=True)
 
+	has_more = page_length is not None and len(rows) > page_length
+	work_orders = rows[:page_length] if page_length is not None else rows
+
 	if not work_orders:
-		return []
+		return [], False
 
 	Part = frappe.qb.DocType(MAINTENANCE_WORK_ORDER_PART)
 	parts = (
 		frappe.qb.from_(Part)
-		.select(Part.parent, Part.spare_part, Part.part_name, Part.quantity, Part.unit_cost, Part.amount)
+		.select(
+			Part.parent,
+			Part.spare_part,
+			Part.part_name,
+			Part.quantity,
+			Part.unit_cost,
+			Part.amount,
+		)
 		.where(Part.parenttype == MAINTENANCE_WORK_ORDER)
 		.where(Part.parent.isin([wo.name for wo in work_orders]))
 		.orderby(Part.idx)
@@ -225,7 +262,8 @@ def get_machine_history(machine: str) -> list[dict]:
 
 	for wo in work_orders:
 		wo["parts"] = parts_by_work_order.get(wo.name, [])
-	return work_orders
+
+	return work_orders, has_more
 
 
 def get_dashboard_summary(days_ahead: int = 7) -> dict:
