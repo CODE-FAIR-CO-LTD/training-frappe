@@ -77,17 +77,16 @@ class MaintenanceWorkOrder(Document):
 	from typing import TYPE_CHECKING
 
 	if TYPE_CHECKING:
+		from factory_training.maintenance_management.doctype.maintenance_checklist_item.maintenance_checklist_item import MaintenanceChecklistItem
+		from factory_training.maintenance_management.doctype.maintenance_work_order_part.maintenance_work_order_part import MaintenanceWorkOrderPart
 		from frappe.types import DF
-
-		from factory_training.maintenance_management.doctype.maintenance_work_order_part.maintenance_work_order_part import (
-			MaintenanceWorkOrderPart,
-		)
 
 		actual_end_date: DF.Datetime | None
 		actual_start_date: DF.Datetime | None
 		amended_from: DF.Link | None
 		assigned_technician: DF.Link | None
 		cancellation_reason: DF.SmallText | None
+		checklist: DF.Table[MaintenanceChecklistItem]
 		findings: DF.Text | None
 		labor_hours: DF.Float
 		labor_rate: DF.Currency
@@ -354,6 +353,12 @@ class MaintenanceWorkOrder(Document):
 			missing.append(_("Actual Start Date"))
 		if not self.actual_end_date:
 			missing.append(_("Actual End Date"))
+
+		missing_checklist = [
+			row.item for row in (self.get("checklist") or []) if row.is_mandatory and not row.is_done
+		]
+		if missing_checklist:
+			missing.append(_("Checklist: {0}").format(", ".join(missing_checklist)))
 
 		if missing:
 			frappe.throw(
