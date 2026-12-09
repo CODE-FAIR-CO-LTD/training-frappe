@@ -26,7 +26,14 @@ See docs/WORKFLOW_GUIDE.md for the diagram.
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import getdate, now_datetime, today
+from frappe.utils import getdate, now_datetime, today, add_days
+
+SLA_DAYS = {
+	"Urgent": 1,
+	"High": 3,
+	"Medium": 7,
+	"Low": 14,
+}
 
 from factory_training.maintenance_management.constants import (
 	MACHINE,
@@ -74,6 +81,7 @@ class MaintenanceRequest(Document):
 		from frappe.types import DF
 
 		amended_from: DF.Link | None
+		due_date: DF.Date | None
 		machine: DF.Link
 		machine_name: DF.Data | None
 		naming_series: DF.Literal["MR-.YYYY.-"]
@@ -105,6 +113,7 @@ class MaintenanceRequest(Document):
 		self.validate_problem_description()
 		self.validate_status_change()
 		self.validate_duplicate_request()
+		self.set_due_date()
 
 	def before_save(self):
 		# The name (MR-2026-00001) is generated from the naming series before validate().
@@ -282,3 +291,12 @@ class MaintenanceRequest(Document):
 				),
 				title=_("Request In Use"),
 			)
+
+	def set_due_date(self):
+		base_date = self.request_date
+		sla_days = SLA_DAYS.get(self.priority)
+
+		if not base_date or sla_days is None:
+			return
+
+		self.due_date = add_days(getdate(base_date), sla_days)
