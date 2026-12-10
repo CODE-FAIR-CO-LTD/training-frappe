@@ -92,7 +92,7 @@ class Machine(Document):
 			frappe.throw(
 				_("Next Maintenance Date must be after the Last Maintenance Date."), title=_("Invalid Date")
 			)
-		
+
 		if getdate(self.warranty_expiry_date) < getdate(self.installation_date):
 			frappe.throw(
 				_("Warranty Expiry Date cannot be before the Installation Date."), title=_("Invalid Date")
