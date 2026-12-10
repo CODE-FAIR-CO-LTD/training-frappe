@@ -41,6 +41,9 @@ from factory_training.maintenance_management.constants import (
 	Role,
 	WorkOrderStatus,
 )
+from factory_training.maintenance_management.doctype.machine_category.machine_category import (
+	is_valid_technician,
+)
 from factory_training.maintenance_management.exceptions import (
 	DuplicateWorkOrderError,
 	IncompleteWorkOrderError,
@@ -115,6 +118,45 @@ class MaintenanceWorkOrder(Document):
 		if not self.labor_rate:
 			self.labor_rate = frappe.db.get_single_value(MAINTENANCE_SETTINGS, "default_labor_rate") or 0
 
+		self.set_default_technician_from_category()
+
+	def _get_request_record(self):
+		if not self.maintenance_request:
+			return None
+
+		if not hasattr(self, "_request_record"):
+			self._request_record = frappe.db.get_value(
+				MAINTENANCE_REQUEST,
+				self.maintenance_request,
+				["status", "docstatus", "machine"],
+				as_dict=True,
+			)
+		return self._request_record
+
+	def set_default_technician_from_category(self):
+		if self.assigned_technician:
+			return
+
+		machine_name = self.machine
+		if not machine_name and self.maintenance_request:
+			request = self._get_request_record()
+			machine_name = request.machine if request else None
+
+		if not machine_name:
+			return
+
+		category_name = frappe.db.get_value(MACHINE, machine_name, "machine_category")
+		if not category_name:
+			return
+
+		default_tech = frappe.db.get_value(
+			"Machine Category",
+			category_name,
+			"default_technician",
+		)
+		if default_tech and is_valid_technician(default_tech):
+			self.assigned_technician = default_tech
+
 	def validate(self):
 		self.validate_maintenance_request()
 		self.validate_machine()
@@ -183,12 +225,7 @@ class MaintenanceWorkOrder(Document):
 		if not (self.is_new() or self.has_value_changed("maintenance_request")):
 			return
 
-		request = frappe.db.get_value(
-			MAINTENANCE_REQUEST,
-			self.maintenance_request,
-			["status", "docstatus", "machine"],
-			as_dict=True,
-		)
+		request = self._get_request_record()
 		if not request or request.docstatus != 1 or request.status != RequestStatus.APPROVED:
 			frappe.throw(
 				_("Maintenance Request {0} must be Approved before a work order can be created.").format(
@@ -281,8 +318,7 @@ class MaintenanceWorkOrder(Document):
 		if not (self.has_value_changed("assigned_technician") or self.has_value_changed("status")):
 			return
 
-		enabled = frappe.db.get_value("User", self.assigned_technician, "enabled")
-		if not enabled or Role.TECHNICIAN not in frappe.get_roles(self.assigned_technician):
+		if not is_valid_technician(self.assigned_technician):
 			frappe.throw(
 				_("{0} is not an enabled user with the role {1}.").format(
 					frappe.bold(self.assigned_technician), frappe.bold(_(Role.TECHNICIAN))
