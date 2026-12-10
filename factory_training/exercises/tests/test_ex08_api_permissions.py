@@ -10,6 +10,8 @@ Contract (in addition to EX07)
     * A technician only sees the work orders assigned to them; auditors and managers see all.
 """
 
+from unittest.mock import patch
+
 import frappe
 
 from factory_training.exercises.tests.base import ExerciseTestCase, exercise
@@ -90,3 +92,23 @@ class TestEX08MachineHistoryPermissions(ExerciseTestCase):
 		# self.machine is in cls.location, which the restricted technician may not see.
 		with self.set_user(restricted), self.assertRaises(frappe.PermissionError):
 			self.api(machine=self.machine)
+
+	def test_operator_is_rejected_before_history_query(self):
+		with patch(
+			"factory_training.api.machine.get_machine_history_page",
+			return_value=([], False),
+		) as history_query:
+			with self.set_user(self.operator):
+				with self.assertRaises(frappe.PermissionError):
+					self.api(machine=self.machine)
+			history_query.assert_not_called()
+
+	def test_user_without_machine_access_is_rejected_before_history_query(self):
+		with patch(
+			"factory_training.api.machine.get_machine_history_page",
+			return_value=([], False),
+		) as history_query:
+			with self.set_user(self.no_role_user):
+				with self.assertRaises(frappe.PermissionError):
+					self.api(machine=self.machine)
+			history_query.assert_not_called()
