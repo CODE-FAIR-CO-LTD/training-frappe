@@ -1,10 +1,10 @@
 # Copyright (c) 2026, Factory Maintenance Training Lab and contributors
 # For license information, please see license.txt
 
-# import frappe
 import frappe
 from frappe.model.document import Document
 from frappe.utils import flt, get_datetime, now_datetime, time_diff_in_seconds
+
 
 class MachineDowntimeLog(Document):
 	# begin: auto-generated types
