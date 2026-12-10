@@ -95,6 +95,7 @@ class MaintenanceWorkOrder(Document):
 		machine_name: DF.Data | None
 		maintenance_request: DF.Link | None
 		maintenance_type: DF.Literal["Corrective", "Preventive", "Inspection"]
+		overtime_hours: DF.Float
 		parts: DF.Table[MaintenanceWorkOrderPart]
 		planned_end_date: DF.Date | None
 		planned_start_date: DF.Date | None
