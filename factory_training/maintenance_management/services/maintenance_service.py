@@ -265,6 +265,30 @@ def complete_maintenance(
 	return work_order
 
 
+@atomic
+def cancel_work_order(work_order_name: str, reason: str) -> Document:
+	work_order = _get_for_action(MAINTENANCE_WORK_ORDER, work_order_name, "cancel")
+
+	if work_order.status == WorkOrderStatus.CANCELLED:
+		return work_order  # idempotent
+
+	if work_order.status in (WorkOrderStatus.DRAFT, WorkOrderStatus.OPEN):
+		frappe.throw(
+			_("Cannot cancel {0} {1} while it is {2}. Delete the work order instead.").format(
+				_(work_order.doctype), frappe.bold(work_order.name), _(work_order.status)
+			),
+			exc=InvalidStatusTransitionError,
+			title=_("Invalid Status"),
+		)
+
+	_ensure_status(work_order, WorkOrderStatus.COMPLETED, _("cancel"))
+
+	work_order.cancellation_reason = reason
+	work_order.save()
+
+	return apply_workflow(work_order, WorkOrderAction.CANCEL)
+
+
 # =========================================================================== helpers
 def _get_for_action(doctype: str, name: str, ptype: str) -> Document:
 	"""Load a document and require permission ``ptype`` on it.

@@ -4,8 +4,9 @@
     POST /api/method/factory_training.api.maintenance_work_order.assign_technician
     POST /api/method/factory_training.api.maintenance_work_order.start_maintenance
     POST /api/method/factory_training.api.maintenance_work_order.complete_maintenance
+    POST /api/method/factory_training.api.maintenance_work_order.cancel_work_order
 
-All four are idempotent: repeating a call that already succeeded returns the current state
+All five are idempotent: repeating a call that already succeeded returns the current state
 with ``"changed": false`` instead of failing or doing the work twice.
 """
 
@@ -94,6 +95,13 @@ def complete_maintenance(
 		actual_end_date=actual_end_date,
 		parts=_parse_parts(parts),
 	)
+	return work_order_response(doc, changed=doc.status != previous_status)
+
+
+@frappe.whitelist(methods=["POST"])
+def cancel_work_order(work_order: str, reason: str) -> dict:
+	previous_status = frappe.db.get_value(MAINTENANCE_WORK_ORDER, work_order, "status")
+	doc = maintenance_service.cancel_work_order(work_order, reason)
 	return work_order_response(doc, changed=doc.status != previous_status)
 
 

@@ -22,7 +22,7 @@ class TestEX15CancelWorkOrder(ExerciseTestCase):
 
 	def test_api_is_post_only_and_not_for_guests(self):
 		cancel_work_order = self.api()
-		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[cancel_work_order], ["POST"])
+		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[cancel_work_order], ("POST",))
 		with self.set_user("Guest"), self.assertRaises(frappe.PermissionError):
 			frappe.is_whitelisted(cancel_work_order)
 
