@@ -26,14 +26,7 @@ See docs/WORKFLOW_GUIDE.md for the diagram.
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import getdate, now_datetime, today, add_days
-
-SLA_DAYS = {
-	"Urgent": 1,
-	"High": 3,
-	"Medium": 7,
-	"Low": 14,
-}
+from frappe.utils import add_days, getdate, now_datetime, today
 
 from factory_training.maintenance_management.constants import (
 	MACHINE,
@@ -48,6 +41,13 @@ from factory_training.maintenance_management.exceptions import (
 	MachineNotServiceableError,
 )
 from factory_training.maintenance_management.utils import is_maintenance_manager
+
+SLA_DAYS = {
+	"Urgent": 1,
+	"High": 3,
+	"Medium": 7,
+	"Low": 14,
+}
 
 # Which status may follow which. The Workflow decides *who* may press a button; this table
 # decides what is *possible at all*. Both are needed: the Workflow is configuration that an
