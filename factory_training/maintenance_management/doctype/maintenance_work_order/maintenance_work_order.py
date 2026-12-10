@@ -77,9 +77,14 @@ class MaintenanceWorkOrder(Document):
 	from typing import TYPE_CHECKING
 
 	if TYPE_CHECKING:
-		from factory_training.maintenance_management.doctype.maintenance_checklist_item.maintenance_checklist_item import MaintenanceChecklistItem
-		from factory_training.maintenance_management.doctype.maintenance_work_order_part.maintenance_work_order_part import MaintenanceWorkOrderPart
 		from frappe.types import DF
+
+		from factory_training.maintenance_management.doctype.maintenance_checklist_item.maintenance_checklist_item import (
+			MaintenanceChecklistItem,
+		)
+		from factory_training.maintenance_management.doctype.maintenance_work_order_part.maintenance_work_order_part import (
+			MaintenanceWorkOrderPart,
+		)
 
 		actual_end_date: DF.Datetime | None
 		actual_start_date: DF.Datetime | None
