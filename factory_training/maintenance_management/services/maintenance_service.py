@@ -214,6 +214,42 @@ def assign_technician(work_order_name: str, technician: str) -> Document:
 
 
 @atomic
+def reassign_technician(work_order_name: str, technician: str, reason: str) -> Document:
+	work_order = _get_for_action(MAINTENANCE_WORK_ORDER, work_order_name, "write")
+
+	if not work_order.has_permlevel_access_to("assigned_technician", permission_type="write"):
+		frappe.throw(
+			_("Only a Maintenance Manager can reassign technicians."),
+			frappe.PermissionError,
+		)
+
+	if work_order.status not in (WorkOrderStatus.OPEN, WorkOrderStatus.IN_PROGRESS):
+		frappe.throw(
+			_("A technician can only be reassigned while the work order is Open or In Progress."),
+			exc=InvalidStatusTransitionError,
+		)
+
+	reason = (reason or "").strip()
+	if not reason:
+		frappe.throw(
+			_("A reason is required to reassign a technician."),
+			exc=frappe.ValidationError,
+		)
+
+	if work_order.assigned_technician == technician:
+		return work_order
+
+	previous_technician = work_order.assigned_technician
+	work_order.assigned_technician = technician
+	work_order.save()
+	work_order.add_comment(
+		"Info",
+		_("Technician changed from {0} to {1}. Reason: {2}").format(previous_technician, technician, reason),
+	)
+	return work_order
+
+
+@atomic
 def start_maintenance(work_order_name: str, actual_start_date: str | None = None) -> Document:
 	work_order = _get_for_action(MAINTENANCE_WORK_ORDER, work_order_name, "write")
 	if work_order.status == WorkOrderStatus.IN_PROGRESS:
