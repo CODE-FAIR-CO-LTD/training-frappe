@@ -405,7 +405,7 @@ factory_training/api/
 ├── _responses.py               # รูปแบบ response กลาง (request_response, work_order_response)
 ├── maintenance_request.py      # create_request, approve_request, reject_request
 ├── maintenance_work_order.py   # create_work_order, get_technicians, assign_technician,
-│                               # start_maintenance, complete_maintenance
+│                               # start_maintenance, complete_maintenance, cancel_work_order
 ├── dashboard.py                # get_summary
 └── session.py                  # get_session_info
 ```
@@ -429,6 +429,7 @@ factory_training/api/
 | `factory_training.api.maintenance_work_order.assign_technician` | POST | Manager | ใช่ |
 | `factory_training.api.maintenance_work_order.start_maintenance` | POST | ช่างที่ได้รับมอบหมาย, Manager | ใช่ |
 | `factory_training.api.maintenance_work_order.complete_maintenance` | POST | ช่างที่ได้รับมอบหมาย, Manager | ใช่ |
+| `factory_training.api.maintenance_work_order.cancel_work_order` | POST | Manager | ใช่ (`changed: false`) |
 | `factory_training.api.dashboard.get_summary` | GET | ทุก maintenance role (ตัวเลขตามสิทธิ์) | อ่านอย่างเดียว |
 | `factory_training.api.session.get_session_info` | GET | ผู้ใช้ที่ login | อ่านอย่างเดียว |
 
@@ -636,6 +637,41 @@ curl -s -b t1.jar -X POST \
 **Transaction**: action นี้เขียน 2 ครั้ง (save ข้อมูลช่าง แล้ว submit) ถ้า submit ล้มเหลว (เช่น ไม่ได้กรอก solution) การ save ครั้งแรกก็ถูก rollback ด้วย (`@atomic` → savepoint) จึงไม่มีข้อมูลค้างครึ่ง ๆ กลาง ๆ
 
 Errors: `IncompleteWorkOrderError` (417, บอกครบทุก field ที่ขาด), `InvalidStatusTransitionError` (409), `ValidationError` (417, `parts` ผิดรูปแบบ/quantity ≤ 0/อะไหล่ inactive), `FrappeTypeError` (417, เช่น `labor_hours: "a lot"`), `PermissionError` (403)
+
+#### `cancel_work_order` — POST
+
+| Parameter | Type | Required | หมายเหตุ |
+|---|---|---|---|
+| `work_order` | `str` | ✔ | ชื่อ Work Order |
+| `reason` | `str` | ✔ | เหตุผลยกเลิก ต้องไม่ว่างหรือมีแต่ช่องว่าง |
+
+ผู้เรียกต้องมีสิทธิ์ `cancel` บน Work Order (Maintenance Manager) และยกเลิกได้เฉพาะงานที่ `Completed` แล้วเท่านั้น งาน `Draft` หรือ `Open` ให้ลบแทน การยกเลิกใช้ Workflow action `Cancel` เพื่อให้ controller และ `on_cancel()` ทำงานตามปกติ
+
+```bash
+curl -s -b mgr.jar -X POST \
+  http://factory-training.localhost/api/method/factory_training.api.maintenance_work_order.cancel_work_order \
+  -H 'Content-Type: application/json' \
+  -d '{"work_order": "<COMPLETED_WORK_ORDER>", "reason": "Recorded on the wrong machine."}'
+```
+
+เรียกซ้ำได้อย่างปลอดภัย แม้ส่ง reason ใหม่ ระบบจะไม่เขียนทับเหตุผลเดิม และตอบ `changed: false`:
+
+```bash
+curl -s -b mgr.jar -X POST \
+  http://factory-training.localhost/api/method/factory_training.api.maintenance_work_order.cancel_work_order \
+  -H 'Content-Type: application/json' \
+  -d '{"work_order": "<SAME_WORK_ORDER>", "reason": "Retry with a different reason."}'
+```
+
+Response shape (ยังต้องทดสอบ curl/Postman จริงก่อนอ้างว่าเป็นผลรันจริง):
+
+```json
+{"message":{"name":"<WORK_ORDER>","status":"Cancelled","docstatus":2,"machine":"<MACHINE>","maintenance_request":"<REQUEST>","assigned_technician":"<TECHNICIAN>","actual_start_date":"<DATETIME>","actual_end_date":"<DATETIME>","total_labor_cost":0.0,"total_parts_cost":0.0,"total_cost":0.0,"changed":true}}
+```
+
+ครั้งที่สองจะได้ response เดิมโดย `changed` เป็น `false` และค่า `cancellation_reason` / `modified` ไม่เปลี่ยน
+
+Errors: `PermissionError` (403: ไม่มีสิทธิ์ cancel; ตรวจสิทธิ์ก่อน idempotency), `DoesNotExistError` (404), `InvalidStatusTransitionError` (409: สถานะไม่ใช่ Completed), `ValidationError` (417: reason ว่าง) หาก workflow ล้มเหลว การบันทึก reason ก่อนหน้า rollback ทั้งหมดด้วย `@atomic`
 
 ### 4.4 Dashboard API
 
