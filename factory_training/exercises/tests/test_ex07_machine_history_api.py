@@ -52,7 +52,7 @@ class TestEX07MachineHistoryAPI(ExerciseTestCase):
 	def test_is_a_get_endpoint(self):
 		fn = self.api()
 		self.assertIn(fn, frappe.whitelisted)
-		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[fn], ["GET"])
+		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[fn], ("GET", "QUERY"))
 
 	def test_machine_without_history(self):
 		machine = self.make_machine()
