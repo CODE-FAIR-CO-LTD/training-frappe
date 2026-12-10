@@ -137,8 +137,10 @@ class TestAPISecurity(MaintenanceTestCase):
 			work_order_api.complete_maintenance,
 		]
 		for fn in post_only:
-			self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[fn], ["POST"], fn.__name__)
-		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[dashboard.get_summary], ["GET"])
+			self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[fn], ("POST",), fn.__name__)
+		self.assertEqual(
+			frappe.allowed_http_methods_for_whitelisted_func[dashboard.get_summary], ("GET", "QUERY")
+		)
 
 	def test_guest_cannot_call_business_apis(self):
 		with self.set_user("Guest"):

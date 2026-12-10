@@ -41,6 +41,9 @@ from factory_training.maintenance_management.constants import (
 	Role,
 	WorkOrderStatus,
 )
+from factory_training.maintenance_management.doctype.machine_category.machine_category import (
+	is_valid_technician,
+)
 from factory_training.maintenance_management.exceptions import (
 	DuplicateWorkOrderError,
 	IncompleteWorkOrderError,
@@ -52,7 +55,7 @@ from factory_training.maintenance_management.services.maintenance_cost_service i
 	calculate_maintenance_cost,
 	set_unit_costs_from_master,
 )
-from factory_training.maintenance_management.doctype.machine_category.machine_category import is_valid_technician
+
 ALLOWED_TRANSITIONS = {
 	WorkOrderStatus.DRAFT: {WorkOrderStatus.OPEN},
 	WorkOrderStatus.OPEN: {WorkOrderStatus.IN_PROGRESS},
