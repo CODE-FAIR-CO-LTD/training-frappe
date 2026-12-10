@@ -7,6 +7,7 @@
 Type hints are part of the contract: Frappe validates them before the function runs and
 answers ``FrappeTypeError`` (HTTP 417) for wrong types.
 """
+
 import frappe
 
 from factory_training.api._responses import machine_history_response
