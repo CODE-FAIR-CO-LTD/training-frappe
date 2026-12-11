@@ -1,7 +1,7 @@
 {
  "actions": [],
  "autoname": "format:MWO-{YYYY}-{#####}",
- "creation": "2026-11-30 12:00:00",
+ "creation": "2026-12-09 22:14:13.229592",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -33,6 +33,7 @@
   "parts",
   "cost_section",
   "labor_hours",
+  "overtime_hours",
   "labor_rate",
   "column_break_cost",
   "total_labor_cost",
@@ -284,12 +285,20 @@
    "print_hide": 1,
    "read_only": 1,
    "search_index": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "overtime_hours",
+   "fieldtype": "Float",
+   "label": "Overtime Hours",
+   "no_copy": 1,
+   "non_negative": 1
   }
  ],
  "is_submittable": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-11-30 12:10:06.888923",
+ "modified": "2026-12-10 15:20:52.424882",
  "modified_by": "Administrator",
  "module": "Maintenance Management",
  "name": "Maintenance Work Order",

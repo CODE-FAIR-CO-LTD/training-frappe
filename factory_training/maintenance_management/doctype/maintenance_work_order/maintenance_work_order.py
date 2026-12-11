@@ -95,6 +95,7 @@ class MaintenanceWorkOrder(Document):
 		machine_name: DF.Data | None
 		maintenance_request: DF.Link | None
 		maintenance_type: DF.Literal["Corrective", "Preventive", "Inspection"]
+		overtime_hours: DF.Float
 		parts: DF.Table[MaintenanceWorkOrderPart]
 		planned_end_date: DF.Date | None
 		planned_start_date: DF.Date | None
@@ -134,11 +135,13 @@ class MaintenanceWorkOrder(Document):
 		# on_update runs after the row is written (and also during submit, before on_submit).
 		# Use it for consequences of a change; has_value_changed() compares with the
 		# version that was loaded before this save.
+		assignment_changed = self.has_value_changed("assigned_technician")
+		released_to_open = self.status == WorkOrderStatus.OPEN and self.has_value_changed("status")
+
 		if self.has_value_changed("status") and self.status == WorkOrderStatus.IN_PROGRESS:
 			frappe.get_doc(MACHINE, self.machine).mark_under_maintenance()
-
-		if self.status == WorkOrderStatus.OPEN and (
-			self.has_value_changed("status") or self.has_value_changed("assigned_technician")
+		if self.status in (WorkOrderStatus.OPEN, WorkOrderStatus.IN_PROGRESS) and (
+			assignment_changed or released_to_open
 		):
 			frappe.enqueue(
 				"factory_training.maintenance_management.jobs.notifications.notify_technician_assignment",

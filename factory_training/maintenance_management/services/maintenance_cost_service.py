@@ -27,6 +27,8 @@ if TYPE_CHECKING:
 		MaintenanceWorkOrder,
 	)
 
+OVERTIME_MULTIPLIER = 1.5
+
 
 def calculate_line_amount(quantity: float, unit_cost: float, precision: int | None = None) -> float:
 	return flt(flt(quantity) * flt(unit_cost), precision)
@@ -84,5 +86,14 @@ def calculate_maintenance_cost(doc: "MaintenanceWorkOrder") -> None:
 		total_parts_cost += row.amount
 
 	doc.total_parts_cost = flt(total_parts_cost, doc.precision("total_parts_cost"))
-	doc.total_labor_cost = flt(flt(doc.labor_hours) * flt(doc.labor_rate), doc.precision("total_labor_cost"))
+
+	regular_hours = flt(doc.labor_hours)
+	overtime_hours = flt(doc.get("overtime_hours"))
+	labor_rate = flt(doc.labor_rate)
+
+	doc.total_labor_cost = flt(
+		(regular_hours + overtime_hours * OVERTIME_MULTIPLIER) * labor_rate,
+		doc.precision("total_labor_cost"),
+	)
+
 	doc.total_cost = flt(doc.total_labor_cost + doc.total_parts_cost, doc.precision("total_cost"))

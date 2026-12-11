@@ -65,6 +65,14 @@ def assign_technician(work_order: str, technician: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+def reassign_technician(work_order: str, technician: str, reason: str) -> dict:
+	previous_technician = frappe.db.get_value(MAINTENANCE_WORK_ORDER, work_order, "assigned_technician")
+	doc = maintenance_service.reassign_technician(work_order, technician, reason)
+	changed = doc.assigned_technician != previous_technician
+	return work_order_response(doc, changed=changed)
+
+
+@frappe.whitelist(methods=["POST"])
 def start_maintenance(work_order: str, actual_start_date: str | None = None) -> dict:
 	previous_status = frappe.db.get_value(MAINTENANCE_WORK_ORDER, work_order, "status")
 	doc = maintenance_service.start_maintenance(work_order, actual_start_date=actual_start_date)

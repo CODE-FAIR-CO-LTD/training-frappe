@@ -139,7 +139,7 @@ class TestEX09ReassignTechnician(ExerciseTestCase):
 
 	def test_api_is_post_only_and_reports_changes(self):
 		api = frappe.get_attr(API_PATH)
-		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[api], ["POST"])
+		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[api], ("POST",))
 
 		started = self.make_started_work_order()
 		with self.set_user(self.manager):
